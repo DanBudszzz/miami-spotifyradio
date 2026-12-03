@@ -8,8 +8,6 @@
 static pthread_mutex_t radio_mutex=PTHREAD_MUTEX_INITIALIZER;
 static int radio_attached;
 static int name_ready;
-static unsigned name_buf;
-static void name_text(const char *title);
 struct stream_ring {uint64_t mallocfn,ring;uint32_t w,r,target,clock;float gain;uint32_t have,lock,magic;uint32_t calls,hits,under,allocs,flushreq,flushseen,frames,lastch;};
 static int ring_read(struct stream_ring *s){return radio_attached&&g_pid>0&&!kernel_proc_copyout(g_pid,(intptr_t)(g_base+RI_ST),s,sizeof *s)&&s->magic==RI_MAGIC&&s->ring;}
 /* The ring is game heap from malloc: pages the game has not touched yet have no physical page, so phys_rw (page-table
@@ -35,32 +33,40 @@ int radio_pcm_push(const int16_t *pcm,size_t frames){
 }
 void radio_pcm_flush(void){pthread_mutex_lock(&radio_mutex);struct stream_ring s;if(ring_read(&s)){uint32_t req=s.flushreq+1;kernel_proc_copyin(g_pid,&req,(intptr_t)(g_base+RI_ST+0x40),4);}pthread_mutex_unlock(&radio_mutex);}
 void radio_volume(int v){if(v<0)v=0;if(v>100)v=100;float gain=(float)v/100/32768;pthread_mutex_lock(&radio_mutex);if(radio_attached)kernel_proc_copyin(g_pid,&gain,(intptr_t)(g_base+RI_ST+0x20),4);pthread_mutex_unlock(&radio_mutex);}
-void radio_track_title(const char *title){char text[192];snprintf(text,sizeof text,"%s",title);pthread_mutex_lock(&radio_mutex);if(radio_attached)kernel_proc_copyin(g_pid,text,(intptr_t)(g_base+RI_STG),strlen(text)+1);if(name_ready)name_text(title);pthread_mutex_unlock(&radio_mutex);}
+void radio_track_title(const char *title){char text[192];snprintf(text,sizeof text,"%s",title?title:"");pthread_mutex_lock(&radio_mutex);if(radio_attached)phys_rw(g_base+RI_STG,text,strlen(text)+1,1);pthread_mutex_unlock(&radio_mutex);}
 int radio_game_diag(char *out,size_t cap){pthread_mutex_lock(&radio_mutex);struct stream_ring s;int ok=ring_read(&s);if(!ok)memset(&s,0,sizeof s);
  int n=snprintf(out,cap,"{\"attached\":%d,\"own\":%d,\"rc_state\":%d,\"inject\":%d,\"station\":\"%llx\",\"target\":%u,\"name_hook\":%d,\"ring\":\"%llx\",\"w\":%u,\"r\":%u,\"calls\":%u,\"hits\":%u,\"under\":%u,\"allocs\":%u,\"frames\":%u}",
   radio_attached,g_own,g_rc_state,g_ri,(unsigned long long)g_ri_st,g_ri_target,name_ready,(unsigned long long)s.ring,s.w,s.r,s.calls,s.hits,s.under,s.allocs,s.frames);
  pthread_mutex_unlock(&radio_mutex);return n;}
 int radio_game_status(uint32_t v[8]){pthread_mutex_lock(&radio_mutex);struct stream_ring s;int ok=ring_read(&s);memset(v,0,32);if(ok){v[0]=s.w;v[1]=s.r;v[2]=s.target;v[3]=s.calls;v[4]=s.hits;v[5]=s.under;v[6]=s.frames;v[7]=(uint32_t)g_pid;}pthread_mutex_unlock(&radio_mutex);return ok;}
-/* A radio-only name lookup: same return-object ABI as upstream g_names, no settings tab. */
-static void name_text(const char *title){
- char text[192];snprintf(text,sizeof text,"Custom%s%.174s",title&&*title?"~n~":"",title?title:"");
- for(size_t i=title&&*title?9:6;text[i];i++)if(text[i]=='~')text[i]=' ';
- uint64_t addr=g_base+0xe803180+(name_buf++&1)*0x100;
- if(!phys_rw(addr,text,strlen(text)+1,1))phys_rw(g_base+0xe803108,&addr,8,1);
-}
+/* Name: hook the names lookup for key 0xFD094486, record the game's real text object (CAP_RES) and let VI-Patch's
+   ri_label swap its string pointer to "Custom~n~<song>". An older build of this payload pointed the site at 0xE803000
+   (a fake text object the wheel did not draw); that jump is replaced by the new one. */
+#define NAME_CAVE     0xE803400u
+#define NAME_CAVE_OLD 0xE803000u
+#define NAME_SITE     0x1F6B340u
+static void name_jmp(uint8_t j[8],uint32_t cave){int32_t rel=(int32_t)(cave-(NAME_SITE+5));j[0]=0xe9;memcpy(j+1,&rel,4);j[5]=j[6]=j[7]=0x90;}
 static int name_install(void){
- const uint64_t cave=g_base+0xe803000,site=g_base+0x1f6b340,obj=g_base+0xe803100,vt=g_base+0xe803140;
- const uint8_t orig[8]={0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56};
- uint8_t current[8],jmp[8]={0xe9,0,0,0,0,0x90,0x90,0x90};int32_t rel=(int32_t)(cave-site-5);memcpy(jmp+1,&rel,4);
- if(phys_rw(site,current,8,0)){lg("radio name: lookup site unreadable");return 0;}
- if(memcmp(current,orig,8)&&memcmp(current,jmp,8)){lg("radio name: lookup occupied by another patch; left alone");return 0;}
- uint8_t old[sizeof NAME_CODE];if(phys_rw(cave,old,sizeof old,0)){lg("radio name: cave %llx unreadable",(unsigned long long)cave);return 0;}
- if(memcmp(old,NAME_CODE,sizeof old)){for(size_t i=0;i<sizeof old;i++)if(old[i]){if(!memcmp(current,jmp,8)){lg("radio name: site jumps to a cave with other code: left alone");return 0;}lg("radio name: cave held other bytes (older build, site not ours): rewritten");break;}if(phys_rw(cave,(void*)NAME_CODE,sizeof NAME_CODE,1)){lg("radio name: cave write failed");return 0;}}
- uint64_t funcs[8];for(int i=0;i<8;i++)funcs[i]=cave+0x70;funcs[2]=cave+0x50;
- uint64_t object[2]={vt,g_base+0xe803180};
- if(phys_rw(vt,funcs,sizeof funcs,1)||phys_rw(obj,object,sizeof object,1)){lg("radio name: object write failed");return 0;}
- name_text("");if(phys_rw(site,jmp,8,1)){lg("radio name: site write failed");return 0;}
- lg("radio name: Custom + track title installed, radio-only lookup");return 1;
+ const uint64_t cave=g_base+NAME_CAVE,site=g_base+NAME_SITE;
+ static const uint8_t orig[8]={0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56};
+ uint8_t cur[8],jmp[8],old_jmp[8];name_jmp(jmp,NAME_CAVE);name_jmp(old_jmp,NAME_CAVE_OLD);
+ if(phys_rw(site,cur,8,0)){lg("radio name: lookup site unreadable");return 0;}
+ if(memcmp(cur,orig,8)&&memcmp(cur,jmp,8)&&memcmp(cur,old_jmp,8)){lg("radio name: lookup occupied by another patch; left alone");return 0;}
+ uint8_t have[sizeof NAME_CODE];if(phys_rw(cave,have,sizeof have,0)){lg("radio name: cave unreadable");return 0;}
+ if(memcmp(have,NAME_CODE,sizeof have)){
+  if(!memcmp(cur,jmp,8)){lg("radio name: site jumps to a cave with other code: left alone");return 0;}
+  for(size_t i=0;i<sizeof have;i++)if(have[i]){lg("radio name: cave %x not free: left alone",NAME_CAVE);return 0;}
+  if(phys_rw(cave,(void*)NAME_CODE,sizeof NAME_CODE,1)){lg("radio name: cave write failed");return 0;}
+ }
+ if(memcmp(cur,jmp,8)){static const uint8_t z[0x10];phys_rw(g_base+CAP_RES,(void*)z,sizeof z,1);if(phys_rw(site,jmp,8,1)){lg("radio name: site write failed");return 0;}}
+ g_rc_cap=2;lg("radio name: real text object capture on (site %x -> %x)%s",NAME_SITE,NAME_CAVE,memcmp(cur,old_jmp,8)?"":", old fake-object hook replaced");return 1;
+}
+/* First wheel view: the object is usually at the same VA every launch (lowbit); fill the slot if it is that object. */
+static void name_prefill(void){
+ static int64_t next;uint64_t obj=0,vt=0,str=0;char tail[20]={0};
+ if(now_ms()<next||phys_rw(g_base+CAP_RES,&obj,8,0)||obj)return;next=now_ms()+2000;
+ if(!rc_rd(RI_LBL_OBJ,&vt,8)&&vt==g_base+0xA7B7D20u-0x400000u&&!rc_rd(RI_LBL_OBJ+8,&str,8)&&str&&!rc_rd(str+7,tail,19)&&!memcmp(tail,"illy Mud Club Radio",19)){
+  uint64_t o=RI_LBL_OBJ;phys_rw(g_base+CAP_RES,&o,8,1);lg("radio name: text object %llx found before the first wheel view",(unsigned long long)o);}
 }
 static int radio_patches_active(void){
  for(unsigned i=0;i<sizeof gCRG/sizeof gCRG[0];i++){
@@ -99,7 +105,7 @@ void *radio_game_run(void *unused){
    pthread_mutex_unlock(&radio_mutex);
   }
   int64_t slow=0,fast=0;
-  while(find_game()==pid){pthread_mutex_lock(&radio_mutex);if(ready){int64_t t=now_ms();if(t>=slow){slow=t+1000;rc_tick();}if(t>=fast){fast=t+250;rc_fast();}rc_pad();}pthread_mutex_unlock(&radio_mutex);usleep(50000);}
+  while(find_game()==pid){pthread_mutex_lock(&radio_mutex);if(ready){int64_t t=now_ms();if(t>=slow){slow=t+1000;rc_tick();}if(t>=fast){fast=t+250;rc_fast();}rc_pad();if(name_ready&&g_rc_state==2&&g_ri==1){name_prefill();ri_label();}}pthread_mutex_unlock(&radio_mutex);usleep(50000);}
   pthread_mutex_lock(&radio_mutex);radio_attached=0;g_game=0;g_pid=-1;g_own=0;pthread_mutex_unlock(&radio_mutex);
  }
  return NULL;

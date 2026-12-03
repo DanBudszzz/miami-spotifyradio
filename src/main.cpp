@@ -84,9 +84,14 @@ static void request(int fd){
  else if(path=="/api/action"){auto a=string_get(r,"action");int v=(int)yyjson_get_int(yyjson_obj_get(r,"value"));if(a=="next"||a=="prev"||a=="pause"||a=="resume"||a=="stop"||a=="play"||a=="volume"){action(a,v);valid=true;}}
  yyjson_doc_free(d);if(valid){if(path=="/api/load")radio_pcm_flush();reply(fd,200,"application/json","{\"ok\":true}");}else reply(fd,400,"text/plain","Solicitud no valida");
 }
-static void controls(int fd){for(;;){char b[128];sockaddr_in peer{};socklen_t len=sizeof peer;ssize_t n=recvfrom(fd,b,sizeof b-1,0,(sockaddr*)&peer,&len);if(n<=0)continue;b[n]=0;std::string c=b;auto e=c.find_first_of("\r\n");if(e!=std::string::npos)c.resize(e);if(c=="next"||c=="prev"||c=="pause"||c=="resume"||c=="stop")action(c,0);else if(c.rfind("vol ",0)==0)action("volume",atoi(c.c_str()+4));else if(c=="status"){std::string s=status();sendto(fd,s.data(),s.size(),0,(sockaddr*)&peer,len);}}}
+static void controls(int fd){for(;;){char b[128];sockaddr_in peer{};socklen_t len=sizeof peer;ssize_t n=recvfrom(fd,b,sizeof b-1,0,(sockaddr*)&peer,&len);if(n<=0)continue;b[n]=0;std::string c=b;auto e=c.find_first_of("\r\n");if(e!=std::string::npos)c.resize(e);if(c=="next"||c=="prev"||c=="pause"||c=="resume"||c=="stop")action(c,0);else if(c.rfind("vol ",0)==0)action("volume",atoi(c.c_str()+4));else if(c=="quit"){yt::log::line("quit requested by a newer instance");_exit(0);}else if(c=="status"){std::string s=status();sendto(fd,s.data(),s.size(),0,(sockaddr*)&peer,len);}}}
 int main(){
- int lock=bind_socket(SOCK_DGRAM,9118,true);if(lock<0)return 1;int udp=bind_socket(SOCK_DGRAM,9112,true);int server=bind_socket(SOCK_STREAM,9201,false);if(udp<0||server<0)return 2;if(listen(server,8))return 3;
+ int lock=bind_socket(SOCK_DGRAM,9118,true);
+ if(lock<0){ /* an older instance runs: ask it to quit (UDP 9112) and take over, so sending the payload again updates it */
+  int s=socket(AF_INET,SOCK_DGRAM,0);sockaddr_in a{};a.sin_family=AF_INET;a.sin_port=htons(9112);a.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
+  for(int i=0;i<50&&lock<0;i++){if(s>=0&&i%10==0)sendto(s,"quit",4,0,(sockaddr*)&a,sizeof a);wait_ms(100);lock=bind_socket(SOCK_DGRAM,9118,true);}
+  if(s>=0)close(s);if(lock<0)return 1;
+ }int udp=-1,server=-1;for(int i=0;i<50&&(udp<0||server<0);i++){if(udp<0)udp=bind_socket(SOCK_DGRAM,9112,true);if(server<0)server=bind_socket(SOCK_STREAM,9201,false);if(udp<0||server<0)wait_ms(100);}if(udp<0||server<0)return 2;if(listen(server,8))return 3;
  mkdir(ROOT,0777);mkdir("/data/vi-ytm/radio",0777);yt::log::open("/data/vi-ytm/radio.log");curl_global_init(CURL_GLOBAL_DEFAULT);load_settings();
  yt::log::line("VI-YTM standalone: HTTP 9201, radio-only, native HTTPS and audio");
  pthread_t game;pthread_create(&game,nullptr,radio_game_run,nullptr);std::thread(player).detach();std::thread(controls,udp).detach();

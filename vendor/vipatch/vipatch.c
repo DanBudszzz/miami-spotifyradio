@@ -1717,7 +1717,7 @@ static void ri_label(void) {
     if (now_ms() - seen_t >= 500) g_lbl_on = seen == 1;
     phys_rw(g_base + RI_STG, song, sizeof song - 1, 0);
     if (g_lbl_on && song[0]) {                     /* R2 / L2 hint with the game's own glyphs (lowbit's label) */
-        static const char hint[] = "~n~~INPUT_SCRIPT_LT~ ~INPUT_SCRIPT_RT~ Skip song";
+        static const char hint[] = "~n~~INPUT_SCRIPT_LT~ ~INPUT_SCRIPT_RT~ Cambiar tema";
         size_t room = RI_LBL_N - 1 - 9 - (sizeof hint - 1), n = strnlen(song, sizeof song - 1);
         if (n > room) { n = room; while (n && ((unsigned char)song[n] & 0xC0) == 0x80) n--; }
         song[n] = 0;
