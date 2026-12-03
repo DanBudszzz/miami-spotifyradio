@@ -104,8 +104,8 @@ void *radio_game_run(void *unused){
    radio_attached=ready;name_ready=ready?name_install():0;
    pthread_mutex_unlock(&radio_mutex);
   }
-  int64_t slow=0,fast=0;
-  while(find_game()==pid){pthread_mutex_lock(&radio_mutex);if(ready){int64_t t=now_ms();if(t>=slow){slow=t+1000;rc_tick();}if(t>=fast){fast=t+250;rc_fast();}rc_pad();if(name_ready&&g_rc_state==2&&g_ri==1){name_prefill();ri_label();lv_tick();}}pthread_mutex_unlock(&radio_mutex);usleep(50000);}
+  int64_t slow=0,fast=0,icon_t=0;
+  while(find_game()==pid){pthread_mutex_lock(&radio_mutex);if(ready){int64_t t=now_ms();if(t>=slow){slow=t+1000;rc_tick();}if(t>=fast){fast=t+250;rc_fast();}rc_pad();if(name_ready&&g_rc_state==2&&g_ri==1){name_prefill();ri_label();lv_tick();if(t>=icon_t){icon_t=t+250;ri_icon();}ic_follow();}}pthread_mutex_unlock(&radio_mutex);usleep(50000);}
   pthread_mutex_lock(&radio_mutex);radio_attached=0;g_game=0;g_pid=-1;g_own=0;pthread_mutex_unlock(&radio_mutex);
  }
  return NULL;

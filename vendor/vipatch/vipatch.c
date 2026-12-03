@@ -1825,17 +1825,26 @@ static int lv_cfg(void) {
 /* the label listener's queue entry; 0 = not found / not sane */
 static uint64_t lv_queue(lv_q *q) {
     uint64_t mgr = 0, tab = 0; uint32_t n = 0;
-    if (rc_rd(g_base + LV_EVENTS, &mgr, 8) || !mgr || rc_rd(mgr + 0x38, &tab, 8) || !tab || rc_rd(mgr + 0x30, &n, 4)) return 0;
+    static int64_t why_t;                                       /* vi-ytm diagnostics, every 20 s at most */
+    int why = now_ms() - why_t > 20000;
+    if (rc_rd(g_base + LV_EVENTS, &mgr, 8) || !mgr || rc_rd(mgr + 0x38, &tab, 8) || !tab || rc_rd(mgr + 0x30, &n, 4)) {
+        if (why) { why_t = now_ms(); lg("Radio live label: queue manager %llx table %llx buckets %u: not readable", (unsigned long long)mgr, (unsigned long long)tab, n); }
+        return 0;
+    }
     n &= 0xFFFFFFF;
     for (uint32_t b = 0; b < n && b < 64; b++) {
         uint8_t bk[0x210];
         if (rc_rd(tab + b * 0x210ull, bk, sizeof bk)) return 0;
         for (int s = 0; s < 16; s++) {
             memcpy(q, bk + 0x10 + s * 0x20, sizeof *q);
-            if (bk[s] < 0x80 && q->key == LV_LISTEN)
-                return q->cap && q->cap <= 64 && q->ring && q->head < q->cap && q->count <= q->cap ? tab + b * 0x210ull + 0x10 + s * 0x20ull : 0;
+            if (bk[s] < 0x80 && q->key == LV_LISTEN) {
+                int ok = q->cap && q->cap <= 64 && q->ring && q->head < q->cap && q->count <= q->cap;
+                if (!ok && why) { why_t = now_ms(); lg("Radio live label: listener entry cap %u count %u head %u ring %llx: not usable", q->cap, q->count, q->head, (unsigned long long)q->ring); }
+                return ok ? tab + b * 0x210ull + 0x10 + s * 0x20ull : 0;
+            }
         }
     }
+    if (why) { why_t = now_ms(); lg("Radio live label: listener %llx not in %u buckets (manager %llx)", (unsigned long long)LV_LISTEN, n & 0xFFFFFFF, (unsigned long long)mgr); }
     return 0;
 }
 /* the wheel's station list; Custom's index or -1 */
@@ -2006,7 +2015,7 @@ static void lv_tick(void) {
       when it opens, so a 50 ms poll gave ours on some opens and The Vault's on others. */
 #include "ri_icon.h"
 #include "ri_iconhook.h"
-#define RI_ICONHOOK 0x8F6AE70u     /* stays in the eboot cave: moved to the own block, the game closed when the wheel was scrolled (console 2026-12-02); it starts a game thread (icon_worker) */
+#define RI_ICONHOOK 0x8F69800u     /* vi-ytm: was 0x8F6AE70, inside another payload's text cave 0x8F6A000..0x8F6C000 */ //     /* stays in the eboot cave: moved to the own block, the game closed when the wheel was scrolled (console 2026-12-02); it starts a game thread (icon_worker) */
 #define RI_IC       0xE804E50u                 /* {u32 req, u32 done, u64 img, u64 tm, u64 pthread_create, u64 tex} 0x28 B */
 #define RI_HAL_A    0xAF8D9F0u                 /* bss pointers to the two UI HALs; HAL +0x9E80 = texture manager */
 #define RI_HAL_B    0xAF8D9F8u
@@ -2016,7 +2025,7 @@ static int g_ic;                              /* 0 not yet, 1 waiting for the im
 static int64_t g_ic_t;
 static uint64_t g_ic_tex, g_ic_orig, g_ic_slot, g_ic_img;
 static int g_ic_wait_log;
-static const uint8_t IC_NAMES_JMP[8] = { 0xe9, 0x3b, 0x05, 0x00, 0x07, 0x90, 0x90, 0x90 };
+static const uint8_t IC_NAMES_JMP[8] = { 0xe9, 0xbb, 0x80, 0x89, 0x0c, 0x90, 0x90, 0x90 };   /* vi-ytm: site -> names cave 0xE803400 */
 static uint64_t icon_row_slot(uint64_t key) {
     uint8_t fast = 0; uint64_t arr = 0, tab = 0, page = 0, base = 0; uint16_t n = 0, idx = 0, b2[2];
     uint32_t i0 = (uint32_t)(key & 0xFFF);
