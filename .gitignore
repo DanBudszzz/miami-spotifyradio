@@ -1,0 +1,9 @@
+build/
+.deps/
+*.elf
+*.o
+*.log
+*.tmp
+.env
+*cookies*
+*browser.json*
