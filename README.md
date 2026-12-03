@@ -1,0 +1,105 @@
+# VI-YTM: emisora YouTube Music para Miami Simulator (PS5)
+
+Payload independiente para PS5 con jailbreak que añade a la rueda de radio de Miami Simulator (`PPSA38500`) una emisora
+**YT Music** que reproduce una playlist pública de YouTube Music. La propia PS5 resuelve, descarga y decodifica el
+audio; no hace falta ordenador ni NAS para escuchar. La playlist y los controles se manejan desde una web que sirve la
+consola.
+
+Convive con another payload: no toca su configuración, sus presets (Media incluido) ni la memoria que usa.
+
+## Requisitos
+
+- PS5 con jailbreak, cargador de payloads en el puerto 9021 (elfldr) y kstuff. Probado en firmware 10.01.
+- Miami Simulator `PPSA38500`, el mismo build del juego que VI-Patch 1.9.2 (base del ejecutable `0x400000`).
+- Conexión a Internet en la PS5.
+
+## Instalación y arranque
+
+1. Compila (ver abajo) o usa `build/vi-ytm.elf`.
+2. Envía `vi-ytm.elf` al cargador (puerto 9021), con PS5Upload o con
+   `nc 192.168.1.50 9021 < build/vi-ytm.elf`. Se puede enviar antes o después de abrir el juego.
+3. Abre `http://<IP-de-la-PS5>:9201/`, pega la playlist y pulsa **Cargar playlist**. La URL, el volumen y la
+   posición en la playlist se guardan en `/data/vi-ytm/settings.json` y se recuperan en el siguiente arranque.
+4. En un vehículo, abre la rueda de radio: **YT Music** es la última emisora, con el icono de YT Music y el título de
+   la canción debajo.
+
+Volver a enviar el payload **lo actualiza**: la copia nueva pide a la anterior que salga y ocupa su sitio. Nunca hay
+dos copias, la emisora no se duplica y no hace falta reiniciar el juego.
+
+## Uso
+
+- Web (`:9201`): cargar playlist o canción, anterior/siguiente, pausa, reproducir, detener, volumen (0–200 %; con
+  100 % se oye al nivel de las demás emisoras, por encima puede saturar) y elegir un tema de la cola.
+- Rueda de radio abierta sobre YT Music: **R2** = siguiente, **L2** = anterior. El título se actualiza sin cerrar la
+  rueda.
+- En marcha: **L3 + cruceta derecha/izquierda** = siguiente/anterior.
+- Al cambiar a otra emisora, YT Music queda en espera y sigue donde estaba al volver.
+
+## Cómo funciona
+
+- `src/main.cpp`: servicio, web, cola, configuración y controles (UDP local 9112; el puerto 9118 es el candado de
+  instancia única).
+- `src/source.cpp` y `vendor/yt`: cliente InnerTube. La playlist se lee con el cliente WEB y el audio se obtiene del
+  primero que funcione entre ANDROID_VR, VISIONOS, TVHTML5 y WEB (hoy responde VISIONOS, itag 251 Opus). Descarga por
+  bloques de 256 KB y precarga del siguiente tema.
+- `src/decode.cpp`: FFmpeg → PCM estéreo de 16 bits a 48 kHz.
+- `src/radio_game.c` + `vendor/vipatch`: integración con el juego, adaptada de
+  [VI-Patch](https://github.com/ZiZc3/VI-Patch) (solo el grupo «Custom radio»):
+  - un bloque de memoria propio en el juego (`0xE800000`, 256 KB) creado desde el hilo del mando;
+  - desbloqueo de la emisora oculta `0xFD094486` en la rueda;
+  - la cueva `ri.c` en el reproductor de ondas del juego, que lee nuestro buffer circular (65536 frames);
+  - nombre: hook en la búsqueda de textos (`0x1F6B340` → `0xE803400`) que captura el objeto de texto real de la
+    emisora; su puntero de texto se redirige a «YT Music~n~<título>»;
+  - texto en vivo (*live label*): con la rueda abierta, salto de un instante a la emisora vecina y vuelta, para que la
+    rueda reconstruya la etiqueta;
+  - icono: textura de 128×128 creada por un hilo dentro del juego (`assets/ytmusic-icon.rgba`, generado por
+    `tools/make_icon.py`).
+
+### Memoria y convivencia con another payload
+
+another payload reserva `0xE7C5500–0xE7C8000` (datos compartidos de la generación de fotogramas) y la cueva de código
+`0x8F6A000–0x8F6C000`. VI-Patch original usaba ambas zonas, así que este payload mueve:
+
+| Qué | VI-Patch | VI-YTM |
+|---|---|---|
+| Estado del cargador del bloque propio | `0xE7C5500` | `0xE7C54E8` |
+| Estado de la radio, texto, etiquetas e icono | `0xE7C6CC0–0xE7C6F60` | `0xE804CC0–0xE804F60` |
+| Resultado de la captura del nombre | `0xE7C7180` | `0xE805180` |
+| Hook del icono | `0x8F6AE70` | `0x8F69800` |
+
+Las cuevas se han reubicado con `vendor/vipatch/relocate_cave.py`, que valida cada desplazamiento con capstone; las
+zonas están documentadas en `vendor/vipatch/caves.map`.
+
+## Diagnóstico
+
+- `GET /api/status`: estado del reproductor y bloque `game` con `attached`, `own`, `rc_state` (2 = emisora lista),
+  `inject`, `name_hook` y las posiciones del buffer `w` y `r`. Si `r` avanza, el juego está leyendo nuestro audio;
+  `under` cuenta las lecturas con el buffer vacío.
+- `/data/vi-ytm/payload.log`: integración con el juego (se reescribe en cada arranque).
+- `/data/vi-ytm/radio.log`: playlist, YouTube y descargas.
+
+## Limitaciones conocidas
+
+- Solo playlists o canciones públicas; sin cuenta de YouTube. Si YouTube cambia sus clientes, la obtención del audio
+  puede dejar de funcionar hasta adaptar `vendor/yt`.
+- Hoy solo se lee la primera página de la playlist (27 temas en la de prueba).
+- Tras actualizar o reiniciar el payload se conserva el tema, pero no el punto dentro de la canción.
+- Las direcciones son las de este build del juego; con otra versión del juego el payload no aplica nada y lo dice en
+  el registro.
+- Si cambias de emisora o mueves el stick justo durante el refresco del texto en vivo, el refresco se desactiva para
+  esa partida tras dos fallos; el título nuevo aparece entonces al reabrir la rueda.
+
+## Compilación
+
+```bash
+PS5_PAYLOAD_SDK="$PWD/../sdk/toolchain/ps5-payload-sdk" \
+RADIO_PORTS="$PWD/../radio-deps/pacbrew" \
+bash tools/build.sh
+```
+
+- `tools/namehook.sh`: regenera `src/namehook.h` a partir de `src/namehook.s`.
+- `tools/make_icon.py` + `vendor/vipatch/mk_icon_h.py`: regeneran el icono.
+- `tools/test-host.sh`: pruebas en el Mac (decodificación WAV/AAC/Opus, cancelación, audio no válido y validación de
+  URL).
+
+Licencia GPL-3.0 (incluye código adaptado de VI-Patch).
