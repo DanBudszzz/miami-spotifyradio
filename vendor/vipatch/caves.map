@@ -43,12 +43,12 @@ text   | 0x8F6BE00 | 0x8F6BEF0   | 120 Hz                 |          | hz120/hzo
 text   | 0x8F6BF00 | 0x8F6BF5A   | No Bloom               |          |
 text   | 0x8F6BFA8 | 0x8F6BFF8   | FOV                    |          | asm/fov_fp.asm
 #
-bss    | 0xE7C5500 | 0xE7C5518   | Own block loader       |          | {u64 mmap, u32 req, u32 prot, u64 result}
-bss    | 0xE7C6000 | 0xE7C6B00   | Custom radio           |          | clone station (0x670) + asset copy (+0x700, up to 0x400)
+bss    | 0xE7C54E8 | 0xE7C5500   | Own block loader       |          | {u64 mmap, u32 req, u32 prot, u64 result} (vi-ytm: moved out of another payload 0xE7C5500..0xE7C8000)
+own    | 0xE804000 | 0xE804B00   | Custom radio           |          | clone station (0x670) + asset copy (+0x700, up to 0x400) (vi-ytm: clone mode only)
 bss    | 0xE7C6B00 | 0xE7C6C10   | Gyro aim XML           |          | gyro/xml build state (no constants: its link.ld asserts an empty .rodata)
-bss    | 0xE7C6CC0 | 0xE7C6F60   | Custom radio           |          | song text, labels A/B, inject state, icon, counters
+own    | 0xE804CC0 | 0xE804F60   | Custom radio           |          | song text, labels A/B, inject state, icon, counters (vi-ytm: was bss 0xE7C6CC0, another payload reg_shared page)
 bss    | 0xE7C7020 | 0xE7C70F0   | Unlock hidden settings |          | row blocks 17-18 (No Camera Shake, Gyro Sensitivity Y)
-bss    | 0xE7C7180 | 0xE7C71C0   | Custom radio           |          | name capture result (ptr, hits, 0x30 copy)
+own    | 0xE805180 | 0xE8051C0   | Custom radio           |          | name capture result (ptr, hits, 0x30 copy) (vi-ytm: was bss 0xE7C7180)
 bss    | 0xE7C7200 | 0xE7C7210   | Unlock hidden settings |          |
 bss    | 0xE7C72C0 | 0xE7C7370   | Unlock hidden settings |          | ROWTAB (21 rows + 0)
 bss    | 0xE7C7380 | 0xE7C7450   | Unlock hidden settings |          | row blocks 19-20 (Gyro Invert X / Y)

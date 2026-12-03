@@ -10,6 +10,7 @@ void radio_pcm_flush(void);
 void radio_track_title(const char *title);
 int radio_game_status(uint32_t values[8]);
 void radio_volume(int volume);
+int radio_game_diag(char *out,size_t cap);
 #ifdef __cplusplus
 }
 #endif

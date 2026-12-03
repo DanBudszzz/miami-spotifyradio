@@ -27,7 +27,11 @@ int radio_pcm_push(const int16_t *pcm,size_t frames){
 }
 void radio_pcm_flush(void){pthread_mutex_lock(&radio_mutex);struct stream_ring s;if(ring_read(&s)){uint32_t req=s.flushreq+1;kernel_proc_copyin(g_pid,&req,(intptr_t)(g_base+RI_ST+0x40),4);}pthread_mutex_unlock(&radio_mutex);}
 void radio_volume(int v){if(v<0)v=0;if(v>100)v=100;float gain=(float)v/100/32768;pthread_mutex_lock(&radio_mutex);if(radio_attached)kernel_proc_copyin(g_pid,&gain,(intptr_t)(g_base+RI_ST+0x20),4);pthread_mutex_unlock(&radio_mutex);}
-void radio_track_title(const char *title){char text[192];snprintf(text,sizeof text,"%s",title);pthread_mutex_lock(&radio_mutex);if(radio_attached)kernel_proc_copyin(g_pid,text,(intptr_t)(g_base+0xe7c6cc0),strlen(text)+1);if(name_ready)name_text(title);pthread_mutex_unlock(&radio_mutex);}
+void radio_track_title(const char *title){char text[192];snprintf(text,sizeof text,"%s",title);pthread_mutex_lock(&radio_mutex);if(radio_attached)kernel_proc_copyin(g_pid,text,(intptr_t)(g_base+RI_STG),strlen(text)+1);if(name_ready)name_text(title);pthread_mutex_unlock(&radio_mutex);}
+int radio_game_diag(char *out,size_t cap){pthread_mutex_lock(&radio_mutex);struct stream_ring s;int ok=ring_read(&s);if(!ok)memset(&s,0,sizeof s);
+ int n=snprintf(out,cap,"{\"attached\":%d,\"own\":%d,\"rc_state\":%d,\"inject\":%d,\"station\":\"%llx\",\"target\":%u,\"name_hook\":%d,\"ring\":\"%llx\",\"w\":%u,\"r\":%u,\"calls\":%u,\"hits\":%u,\"under\":%u,\"allocs\":%u,\"frames\":%u}",
+  radio_attached,g_own,g_rc_state,g_ri,(unsigned long long)g_ri_st,g_ri_target,name_ready,(unsigned long long)s.ring,s.w,s.r,s.calls,s.hits,s.under,s.allocs,s.frames);
+ pthread_mutex_unlock(&radio_mutex);return n;}
 int radio_game_status(uint32_t v[8]){pthread_mutex_lock(&radio_mutex);struct stream_ring s;int ok=ring_read(&s);memset(v,0,32);if(ok){v[0]=s.w;v[1]=s.r;v[2]=s.target;v[3]=s.calls;v[4]=s.hits;v[5]=s.under;v[6]=s.frames;v[7]=(uint32_t)g_pid;}pthread_mutex_unlock(&radio_mutex);return ok;}
 /* A radio-only name lookup: same return-object ABI as upstream g_names, no settings tab. */
 static void name_text(const char *title){

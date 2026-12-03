@@ -16,7 +16,7 @@ typedef short s16;
 #define RING_BYTES (BLK + NFR * 4u)
 #define MAGIC 0x44415249u           /* "IRAD": the payload wrote the state */
 
-struct RS {                         /* bss 0xE7C6E00 (RVA), 0x50 bytes */
+struct RS {                         /* own block 0xE804E00 (RVA; vi-ytm, was bss 0xE7C6E00), 0x50 bytes */
     u64 mallocfn;                   /* +0x00 payload: game's malloc */
     u64 ring;                       /* +0x08 cave: block (BLK) + NFR frames (int16 stereo) */
     u32 wpos;                       /* +0x10 player: frames written */
