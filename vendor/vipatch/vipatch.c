@@ -1730,7 +1730,7 @@ static void ri_label(void) {
     if (g_lbl_on && song[0]) {                     /* vi-ytm: laid out like the game's skippable stations (Worldwide FM):
                                                       L2 -- change song -- R2 / station / song / artist */
         lbl_cut(song, 90); lbl_cut(art, 90);
-        snprintf(t, sizeof t, "~INPUT_SCRIPT_LT~   Cambiar canci\xc3\xb3n   ~INPUT_SCRIPT_RT~~n~" STATION_NAME "~n~%s%s%s",
+        snprintf(t, sizeof t, STATION_NAME "~n~%s%s%s~n~~INPUT_SCRIPT_LT~   Cambiar canci\xc3\xb3n   ~INPUT_SCRIPT_RT~",
                  song, art[0] ? "~n~" : "", art);
     } else snprintf(t, sizeof t, STATION_NAME);
     size_t l = strlen(g_lbl_last) + 1;                 /* the bss clear or the capture cave wrote over our text: again */
