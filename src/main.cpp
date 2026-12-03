@@ -1,0 +1,94 @@
+#include "source.h"
+#include "decode.h"
+#include "radio_game.h"
+#include "web_ui.h"
+#include "yt/log.hpp"
+#include "third_party/yyjson/yyjson.h"
+#include <curl/curl.h>
+#include <mutex>
+#include <thread>
+#include <future>
+#include <chrono>
+#include <atomic>
+#include <cstdio>
+#include <cstring>
+#include <cstdlib>
+#include <unistd.h>
+#include <fcntl.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <netinet/in.h>
+#include <strings.h>
+static const char *ROOT="/data/vi-ytm";
+static std::mutex mutex_;
+static std::atomic<unsigned> generation{1};
+static std::vector<Track> queue_;
+static std::string url_,pending_,title_,state_="Preparando radio",error_;
+static size_t index_=0;
+static int volume_=70;
+static bool paused_=false,stopped_=true;
+static void wait_ms(int ms){std::this_thread::sleep_for(std::chrono::milliseconds(ms));}
+static std::string quote(const std::string&s){std::string o="\"";const char*h="0123456789abcdef";for(unsigned char c:s){if(c=='"'||c=='\\'){o+='\\';o+=c;}else if(c<32){o+="\\u00";o+=h[c>>4];o+=h[c&15];}else o+=c;}return o+'"';}
+static std::string string_get(yyjson_val *v,const char*k){auto*x=yyjson_obj_get(v,k);const char*s=yyjson_get_str(x);return s?s:"";}
+static void save_locked(){std::string s="{\"url\":"+quote(url_)+",\"volume\":"+std::to_string(volume_)+"}";FILE*f=fopen("/data/vi-ytm/settings.json.tmp","w");if(f){bool ok=fwrite(s.data(),1,s.size(),f)==s.size();if(fclose(f))ok=false;if(ok)rename("/data/vi-ytm/settings.json.tmp","/data/vi-ytm/settings.json");}}
+static void load_settings(){FILE*f=fopen("/data/vi-ytm/settings.json","r");if(!f)return;char b[4096];size_t n=fread(b,1,sizeof b,f);fclose(f);yyjson_doc*d=yyjson_read(b,n,0);if(!d)return;auto*r=yyjson_doc_get_root(d);pending_=string_get(r,"url");auto*v=yyjson_obj_get(r,"volume");if(yyjson_is_int(v))volume_=std::max(0,std::min(100,(int)yyjson_get_int(v)));yyjson_doc_free(d);}
+static void action(const std::string&a,int value){
+ bool flush=false;int volume=-1;
+ {std::lock_guard<std::mutex> lock(mutex_);
+ if(a=="volume"){volume_=std::max(0,std::min(100,value));volume=volume_;save_locked();}
+ else if(a=="pause"){paused_=true;state_="En pausa";flush=true;}
+ else if(a=="resume"){paused_=false;stopped_=false;state_="Reproduciendo";}
+ else if(a=="stop"){stopped_=true;state_="Detenido";generation++;flush=true;}
+ else if(!queue_.empty()){
+  if(a=="next")index_=(index_+1)%queue_.size();else if(a=="prev")index_=(index_+queue_.size()-1)%queue_.size();else if(a=="play"&&value>=0&&(size_t)value<queue_.size())index_=(size_t)value;else return;
+  paused_=false;stopped_=false;generation++;flush=true;
+ }}
+ if(flush)radio_pcm_flush();if(volume>=0)radio_volume(volume);
+}
+static std::string status(){uint32_t ring[8];int ready=radio_game_status(ring);std::lock_guard<std::mutex> lock(mutex_);std::string s="{\"pid\":"+std::to_string(getpid())+",\"state\":"+quote(state_)+",\"title\":"+quote(title_)+",\"error\":"+quote(error_)+",\"url\":"+quote(url_)+",\"index\":"+std::to_string(index_)+",\"volume\":"+std::to_string(volume_)+",\"game_ready\":"+(ready?"true":"false")+",\"audio_blocks\":"+std::to_string(ring[6])+",\"queue\":[";for(size_t i=0;i<queue_.size();i++){if(i)s+=',';s+="{\"id\":"+quote(queue_[i].id)+",\"title\":"+quote(queue_[i].title)+"}";}return s+"]}";}
+static void player(){
+ std::future<Song> ahead;std::string ahead_id;unsigned ahead_gen=0;
+ for(;;){unsigned epoch;Track track;size_t idx;std::string load;
+  {std::lock_guard<std::mutex> lock(mutex_);epoch=generation.load();load=pending_;pending_.clear();if(!load.empty())state_="Cargando playlist";}
+  if(!load.empty()){std::string error;auto tracks=source_playlist(load,error);std::lock_guard<std::mutex> lock(mutex_);if(generation.load()==epoch){error_=error;if(error.empty()){queue_=std::move(tracks);index_=0;url_=load;stopped_=false;paused_=false;save_locked();}else state_="No se pudo cargar la playlist";}continue;}
+  {std::lock_guard<std::mutex> lock(mutex_);if(stopped_||paused_||queue_.empty()){track={};}else{idx=index_;track=queue_[idx];state_="Preparando audio";error_.clear();}}
+  if(track.id.empty()){wait_ms(100);continue;}
+  Song song;
+  if(ahead.valid()){auto cached=ahead.get();if(ahead_gen==epoch&&ahead_id==track.id)song=std::move(cached);}
+  if(song.bytes.empty()&&generation.load()==epoch)song=source_song(track,generation,epoch);
+  if(generation.load()!=epoch)continue;
+  if(song.bytes.empty()){{std::lock_guard<std::mutex> lock(mutex_);error_=song.error;state_="No se pudo reproducir la cancion";stopped_=true;}continue;}
+  Track next;{std::lock_guard<std::mutex> lock(mutex_);if(generation.load()!=epoch)continue;title_=song.track.title;state_="Reproduciendo";next=queue_[(idx+1)%queue_.size()];}
+  ahead_id=next.id;ahead_gen=epoch;ahead=std::async(std::launch::async,[next,epoch]{return source_song(next,generation,epoch);});
+  radio_track_title(song.track.title.c_str());
+  std::string error;bool done=decode_audio(song.bytes,[&](const int16_t*pcm,size_t frames){
+   size_t pos=0;while(pos<frames){if(generation.load()!=epoch)return false;bool pause,stop;int volume;{std::lock_guard<std::mutex> lock(mutex_);pause=paused_;stop=stopped_;volume=volume_;}if(stop)return false;if(pause){wait_ms(20);continue;}
+    int n=radio_pcm_push(pcm+pos*2,frames-pos);if(n>0){pos+=(size_t)n;radio_volume(volume);radio_track_title(song.track.title.c_str());std::lock_guard<std::mutex> lock(mutex_);state_="Reproduciendo";}else{if(n<0){std::lock_guard<std::mutex> lock(mutex_);state_="Esperando radio del juego";}wait_ms(5);}
+   }return true;
+  },error);
+  std::lock_guard<std::mutex> lock(mutex_);if(generation.load()==epoch){if(done)index_=(idx+1)%queue_.size();else{error_=error;state_="Error de audio";stopped_=true;}}
+ }
+}
+static int bind_socket(int type,int port,bool loopback){int fd=socket(AF_INET,type,0);if(fd<0)return -1;int one=1;if(type==SOCK_STREAM)setsockopt(fd,SOL_SOCKET,SO_REUSEADDR,&one,sizeof one);sockaddr_in a{};a.sin_family=AF_INET;a.sin_port=htons(port);a.sin_addr.s_addr=htonl(loopback?INADDR_LOOPBACK:INADDR_ANY);if(bind(fd,(sockaddr*)&a,sizeof a)){close(fd);return -1;}return fd;}
+static bool send_all(int fd,const std::string&s){size_t p=0;while(p<s.size()){ssize_t n=send(fd,s.data()+p,s.size()-p,MSG_NOSIGNAL);if(n<=0)return false;p+=(size_t)n;}return true;}
+static void reply(int fd,int code,const char*type,const std::string&body){std::string h="HTTP/1.1 "+std::to_string(code)+(code==200?" OK\r\n":" Error\r\n")+"Content-Type: "+type+"\r\nContent-Length: "+std::to_string(body.size())+"\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n\r\n";send_all(fd,h);send_all(fd,body);}
+static void request(int fd){
+ timeval timeout{2,0};setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof timeout);setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,&timeout,sizeof timeout);std::string raw;char chunk[2048];size_t end=std::string::npos;
+ while((end=raw.find("\r\n\r\n"))==std::string::npos){ssize_t n=recv(fd,chunk,sizeof chunk,0);if(n<=0||raw.size()+(size_t)n>12288)return;raw.append(chunk,(size_t)n);}
+ auto first=raw.find("\r\n");std::string line=raw.substr(0,first);bool get=line.rfind("GET ",0)==0,post=line.rfind("POST ",0)==0;auto space=line.find(' ');auto space2=line.find(' ',space+1);if(space==std::string::npos||space2==std::string::npos)return;std::string path=line.substr(space+1,space2-space-1);
+ if(get){if(path=="/")reply(fd,200,"text/html; charset=utf-8",WEB_UI);else if(path=="/api/status")reply(fd,200,"application/json; charset=utf-8",status());else reply(fd,404,"text/plain","Ruta no encontrada");return;}
+ if(!post){reply(fd,405,"text/plain","Metodo no permitido");return;}
+ size_t length=0;bool marker=false;for(size_t p=first+2;p<end;){auto e=raw.find("\r\n",p);auto h=raw.substr(p,e-p);if(!strncasecmp(h.c_str(),"Content-Length:",15)){char*tail=nullptr;long n=strtol(h.c_str()+15,&tail,10);if(n<0||n>4096||!tail||*tail){reply(fd,413,"text/plain","Solicitud demasiado grande");return;}length=(size_t)n;}if(!strncasecmp(h.c_str(),"X-VI-YTM:",9)){auto value=h.substr(9);value.erase(0,value.find_first_not_of(" \t"));if(value=="1")marker=true;}p=e+2;}
+ if(!marker){reply(fd,403,"text/plain","Cabecera requerida");return;}size_t body_at=end+4;while(raw.size()-body_at<length){ssize_t n=recv(fd,chunk,std::min(sizeof chunk,length-(raw.size()-body_at)),0);if(n<=0)return;raw.append(chunk,(size_t)n);}yyjson_doc*d=yyjson_read(raw.data()+body_at,length,0);if(!d){reply(fd,400,"text/plain","JSON no valido");return;}auto*r=yyjson_doc_get_root(d);bool valid=false;
+ if(path=="/api/load"){auto u=string_get(r,"url");if(!source_id(u,"list").empty()||source_id(u,"v").size()==11){std::lock_guard<std::mutex> lock(mutex_);pending_=u;generation++;valid=true;}}
+ else if(path=="/api/action"){auto a=string_get(r,"action");int v=(int)yyjson_get_int(yyjson_obj_get(r,"value"));if(a=="next"||a=="prev"||a=="pause"||a=="resume"||a=="stop"||a=="play"||a=="volume"){action(a,v);valid=true;}}
+ yyjson_doc_free(d);if(valid){if(path=="/api/load")radio_pcm_flush();reply(fd,200,"application/json","{\"ok\":true}");}else reply(fd,400,"text/plain","Solicitud no valida");
+}
+static void controls(int fd){for(;;){char b[128];sockaddr_in peer{};socklen_t len=sizeof peer;ssize_t n=recvfrom(fd,b,sizeof b-1,0,(sockaddr*)&peer,&len);if(n<=0)continue;b[n]=0;std::string c=b;auto e=c.find_first_of("\r\n");if(e!=std::string::npos)c.resize(e);if(c=="next"||c=="prev"||c=="pause"||c=="resume"||c=="stop")action(c,0);else if(c.rfind("vol ",0)==0)action("volume",atoi(c.c_str()+4));else if(c=="status"){std::string s=status();sendto(fd,s.data(),s.size(),0,(sockaddr*)&peer,len);}}}
+int main(){
+ int lock=bind_socket(SOCK_DGRAM,9118,true);if(lock<0)return 1;int udp=bind_socket(SOCK_DGRAM,9112,true);int server=bind_socket(SOCK_STREAM,9201,false);if(udp<0||server<0)return 2;if(listen(server,8))return 3;
+ mkdir(ROOT,0777);mkdir("/data/vi-ytm/radio",0777);yt::log::open("/data/vi-ytm/radio.log");curl_global_init(CURL_GLOBAL_DEFAULT);load_settings();
+ yt::log::line("VI-YTM standalone: HTTP 9201, radio-only, native HTTPS and audio");
+ pthread_t game;pthread_create(&game,nullptr,radio_game_run,nullptr);std::thread(player).detach();std::thread(controls,udp).detach();
+ for(;;){int client=accept(server,nullptr,nullptr);if(client>=0){request(client);close(client);}else wait_ms(50);}
+}

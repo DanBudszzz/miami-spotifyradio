@@ -40,6 +40,7 @@ class InnerTube
     // tries them in order. Returns false only when no client answered at all.
     bool player_variants(const std::string &video_id, std::vector<VideoInfo> *out,
                          std::string *error);
+    bool playlist(const std::string &id, FeedPage *page, const std::string &continuation = {});
     bool related(const std::string &video_id, FeedPage *page);
     // A channel page (browseId "UC..."): header (name, avatar, subscriber
     // line), the channel's tabs and the videos of the tab the response

@@ -41,9 +41,9 @@ constexpr const char *kTvClientName = "TVHTML5";
 // Mirrors yt-dlp master `_base.py`'s `tv` block: the Cobalt TVHTML5 version a
 // maintained client ships. A stale one answers 400/410, which drops the caller
 // to WEB.
-constexpr const char *kTvClientVersion = "7.20260707.07.00";
+constexpr const char *kTvClientVersion = "7.20260114.12.00";
 constexpr const char *kWebClientName = "WEB";
-constexpr const char *kWebClientVersion = "2.20260623.01.00";
+constexpr const char *kWebClientVersion = "2.20260114.08.00";
 
 // One InnerTube client. `extra` is appended inside context.client (no leading
 // comma); `ua` is the HTTP User-Agent and, for the clients that repeat it, the
@@ -2062,6 +2062,16 @@ bool InnerTube::search(const std::string &query, FeedPage *page, const std::stri
     return parsed;
 }
 
+bool InnerTube::playlist(const std::string &id, FeedPage *page, const std::string &continuation)
+{
+    if (!page) return false;
+    *page = FeedPage{};
+    const std::string extra = continuation.empty() ? field_string("browseId", "VL" + id) : field_string("continuation", continuation);
+    bool ok = impl_->feed_call("browse", extra, id, page);
+    if (!ok) page->error = impl_->error;
+    return ok;
+}
+
 bool InnerTube::player_variants(const std::string &video_id, std::vector<VideoInfo> *out,
                                 std::string *error)
 {
@@ -2126,17 +2136,6 @@ bool InnerTube::player_variants(const std::string &video_id, std::vector<VideoIn
 
         if (answered)
             continue;
-
-        if (reason.find("not a bot") != std::string::npos ||
-            reason.find("LOGIN_REQUIRED") != std::string::npos ||
-            reason.find("Sign in") != std::string::npos)
-        {
-            log::line("player: %s", chain.c_str());
-            impl_->error = "login_required";
-            if (error != nullptr)
-                *error = "login_required";
-            return false;
-        }
 
         if (!any)
         {

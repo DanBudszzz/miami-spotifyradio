@@ -49,7 +49,7 @@
 #endif
 
 #define VERSION   "1.9.2"
-#define DIR_      "/data/vi-patch"
+#define DIR_      "/data/vi-ytm"
 #define TITLE     "PPSA38500"
 #define LOCK_PORT 47991
 #define FPS       60
@@ -1199,10 +1199,12 @@ static int dir_has_music(const char *p) {
     if (d) closedir(d);
     return r;
 }
-static int music_present(void) {
+static int music_present(void) { return 1; /* native network source */
+#if 0
     if (dir_has_music(RADIO_DIR)) return 1;
     for (int u = 0; u < 8; u++) { char p[32]; snprintf(p, sizeof p, "/mnt/usb%d/radio", u); if (dir_has_music(p)) return 1; }
     return 0;
+#endif
 }
 static uint32_t fnv32(const unsigned char *b, unsigned n) { uint32_t h = 2166136261u; for (unsigned i = 0; i < n; i++) { h ^= b[i]; h *= 16777619u; } return h; }
 static int to_loader(const unsigned char *b, unsigned n, const char *what) {
@@ -2196,8 +2198,8 @@ static int ri_tick(void) {
     uint32_t ver = 0;
     if (!phys_rw(g_base + RI_ST + 0x2C, &ver, 4, 0) && ver != RI_MAGIC) { lg("Radio inject: state was cleared: written again"); ri_state_write(); }
     ri_song();
-    ri_label();
-    ri_icon();
+    /* Radio-only name object replaces the legacy label capture. */
+    /* Native radio: no icon hook, its legacy cave overlaps another payload. */
     uint16_t id = 0xFFFF;
     if (g_ri_st && !rc_rd(g_ri_st + 8, &id, 2) && id != g_ri_target) {   /* the station's sound id (it can change) */
         g_ri_target = id; phys_rw(g_base + RI_ST + 0x18, &g_ri_target, 4, 1);
