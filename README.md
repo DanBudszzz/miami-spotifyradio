@@ -21,7 +21,7 @@ Convive con another payload: no toca su configuración, sus presets (Media inclu
 3. Abre `http://<IP-de-la-PS5>:9201/`, pega la playlist y pulsa **Cargar playlist**. La URL, el volumen y la
    posición en la playlist se guardan en `/data/vi-ytm/settings.json` y se recuperan en el siguiente arranque.
 4. En un vehículo, abre la rueda de radio: **YT Music** es la última emisora, con el icono de YT Music y la etiqueta
-   como la de las emisoras del juego: «L2 —— Cambiar canción —— R2», el nombre, el tema y el artista.
+   como la de las emisoras del juego: «L2 Cambiar canción R2», el nombre, el tema y el artista.
 
 Volver a enviar el payload **lo actualiza**: la copia nueva pide a la anterior que salga y ocupa su sitio. Nunca hay
 dos copias, la emisora no se duplica y no hace falta reiniciar el juego.
@@ -49,7 +49,7 @@ dos copias, la emisora no se duplica y no hace falta reiniciar el juego.
   - desbloqueo de la emisora oculta `0xFD094486` en la rueda;
   - la cueva `ri.c` en el reproductor de ondas del juego, que lee nuestro buffer circular (65536 frames);
   - nombre: hook en la búsqueda de textos (`0x1F6B340` → `0xE803400`) que captura el objeto de texto real de la
-    emisora; su puntero de texto se redirige a «<L2/R2 Cambiar canción>~n~YT Music~n~<tema>~n~<artista>» (artista = canal de
+    emisora; su puntero de texto se redirige a «<L2 Cambiar canción R2>~n~YT Music~n~<tema>~n~<artista>» (artista = canal de
     la playlist sin « - Topic»);
   - texto en vivo (*live label*): con la rueda abierta, salto de un instante a la emisora vecina y vuelta, para que la
     rueda reconstruya la etiqueta;
@@ -87,6 +87,8 @@ zonas están documentadas en `vendor/vipatch/caves.map`.
 - Tras actualizar o reiniciar el payload se conserva el tema, pero no el punto dentro de la canción.
 - Las direcciones son las de este build del juego; con otra versión del juego el payload no aplica nada y lo dice en
   el registro.
+- La etiqueta es texto del juego con el tamaño de letra del nombre: el tema y el artista salen al mismo tamaño que
+  «YT Music», no más pequeños como en las emisoras originales.
 - Si cambias de emisora o mueves el stick justo durante el refresco del texto en vivo, el refresco se desactiva para
   esa partida tras dos fallos; el título nuevo aparece entonces al reabrir la rueda.
 

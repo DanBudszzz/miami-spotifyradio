@@ -1730,7 +1730,7 @@ static void ri_label(void) {
     if (g_lbl_on && song[0]) {                     /* vi-ytm: laid out like the game's skippable stations (Worldwide FM):
                                                       L2 -- change song -- R2 / station / song / artist */
         lbl_cut(song, 90); lbl_cut(art, 90);
-        snprintf(t, sizeof t, "~INPUT_SCRIPT_LT~ \xe2\x80\x94\xe2\x80\x94 Cambiar canci\xc3\xb3n \xe2\x80\x94\xe2\x80\x94 ~INPUT_SCRIPT_RT~~n~" STATION_NAME "~n~%s%s%s",
+        snprintf(t, sizeof t, "~INPUT_SCRIPT_LT~   Cambiar canci\xc3\xb3n   ~INPUT_SCRIPT_RT~~n~" STATION_NAME "~n~%s%s%s",
                  song, art[0] ? "~n~" : "", art);
     } else snprintf(t, sizeof t, STATION_NAME);
     size_t l = strlen(g_lbl_last) + 1;                 /* the bss clear or the capture cave wrote over our text: again */
@@ -2045,7 +2045,7 @@ static void lv_tick(void) {
 static int g_ic;                              /* 0 not yet, 1 waiting for the image, 3 waiting for its texture, 2 ready, -1 off */
 static int64_t g_ic_t;
 static uint64_t g_ic_tex, g_ic_orig, g_ic_slot, g_ic_img;
-static int g_ic_wait_log;
+static int g_ic_wait_log; static int64_t g_ic_retry;   /* vi-ytm: g_ic -2 = no text lookup yet (loading): hook again at g_ic_retry */
 static const uint8_t IC_NAMES_JMP[8] = { 0xe9, 0xbb, 0x80, 0x89, 0x0c, 0x90, 0x90, 0x90 };   /* vi-ytm: site -> names cave 0xE803400 */
 static uint64_t icon_row_slot(uint64_t key) {
     uint8_t fast = 0; uint64_t arr = 0, tab = 0, page = 0, base = 0; uint16_t n = 0, idx = 0, b2[2];
@@ -2110,6 +2110,11 @@ static uint64_t ic_check_tex(uint64_t img, uint64_t tex) {
     return g;
 }
 static void ri_icon(void) {
+    if (g_ic == -2 && now_ms() >= g_ic_retry) {      /* vi-ytm: the game made no text lookup in time (loading): again */
+        uint32_t req = 0, done = 0; phys_rw(g_base + RI_IC, &req, 4, 0); phys_rw(g_base + RI_IC + 4, &done, 4, 0);
+        if (done >= 2 || !ic_site_hook()) { g_ic = req == 3 ? 3 : 1; g_ic_t = now_ms(); lg("Radio icon: text lookup site hooked again (req %u done %u)", req, done); }
+        else g_ic_retry = now_ms() + 10000;
+    }
     if (g_ic < 0 || !g_ri_iconkey || g_rc_cap == 1) return;   /* the name capture owns the site until it is done */
     if (g_ic == 0) {
         uint32_t req = 0, done = 0; uint64_t img = 0, tex = 0;
@@ -2143,7 +2148,7 @@ static void ri_icon(void) {
         uint32_t done = 0; uint64_t img = 0;
         phys_rw(g_base + RI_IC + 4, &done, 4, 0);
         if (!done) {
-            if (now_ms() - g_ic_t > 10000) { ic_site_back(); g_ic = -1; lg("Radio icon: no text lookup in 10 s: The Vault icon stays"); }
+            if (now_ms() - g_ic_t > 10000) { ic_site_back(); g_ic = -2; g_ic_retry = now_ms() + 5000; lg("Radio icon: no text lookup in 10 s: trying again in 5 s"); }
             return;
         }
         ic_site_back();
@@ -2182,7 +2187,7 @@ static void ri_icon(void) {
         if (done == 4) { g_ic = -1; lg("Radio icon: helper thread did not start: The Vault icon stays"); return; }
         if (done != 3) {
             int64_t el = now_ms() - g_ic_t;
-            if (done < 2 && el > 10000) { ic_site_back(); g_ic = -1; lg("Radio icon: no text lookup in 10 s (texture step): The Vault icon stays"); }
+            if (done < 2 && el > 10000) { ic_site_back(); g_ic = -2; g_ic_retry = now_ms() + 5000; lg("Radio icon: no text lookup in 10 s (texture step): trying again in 5 s"); }
             else if (done == 2 && el > 15000) { g_ic = -1; lg("Radio icon: texture not made in 15 s (render thread did not serve it): The Vault icon stays"); }
             return;
         }
