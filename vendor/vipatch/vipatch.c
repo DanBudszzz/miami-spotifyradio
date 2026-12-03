@@ -1686,6 +1686,7 @@ static void ri_song(void) {
    First wheel view: the object has been at VA 0x80616726D10 on every launch (lowbit); while the capture waits, it is
    checked (class + the rest of "Thrillbilly Mud Club Radio") and filled into the capture slot, so rc_cap_poll finishes
    before anyone opens the wheel. Not that object: the capture waits for the wheel as before. */
+#define STATION_NAME "YT Music"                  /* vi-ytm: wheel name of the station */
 #define RI_STG     0xE804CC0u                    /* song name, written by vi-radio.elf */
 #define RI_LBL_A   0xE804D80u
 #define RI_LBL_B   0xE804E80u
@@ -1718,11 +1719,11 @@ static void ri_label(void) {
     phys_rw(g_base + RI_STG, song, sizeof song - 1, 0);
     if (g_lbl_on && song[0]) {                     /* R2 / L2 hint with the game's own glyphs (lowbit's label) */
         static const char hint[] = "~n~~INPUT_SCRIPT_LT~ ~INPUT_SCRIPT_RT~ Cambiar tema";
-        size_t room = RI_LBL_N - 1 - 9 - (sizeof hint - 1), n = strnlen(song, sizeof song - 1);
+        size_t room = RI_LBL_N - 1 - (sizeof STATION_NAME - 1) - 3 - (sizeof hint - 1), n = strnlen(song, sizeof song - 1);
         if (n > room) { n = room; while (n && ((unsigned char)song[n] & 0xC0) == 0x80) n--; }
         song[n] = 0;
-        snprintf(t, sizeof t, "Custom~n~%s%s", song, hint);
-    } else snprintf(t, sizeof t, "Custom");
+        snprintf(t, sizeof t, STATION_NAME "~n~%s%s", song, hint);
+    } else snprintf(t, sizeof t, STATION_NAME);
     size_t l = strlen(g_lbl_last) + 1;                 /* the bss clear or the capture cave wrote over our text: again */
     if (mine && g_lbl_last[0] && (rc_rd(str, now, l) || memcmp(now, g_lbl_last, l))) g_lbl_last[0] = 0;
     if (!strcmp(t, g_lbl_last)) return;
