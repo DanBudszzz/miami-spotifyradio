@@ -18,9 +18,15 @@ Convive con another payload: no toca su configuración, sus presets (Media inclu
 1. Compila (ver abajo) o usa `build/vi-ytm.elf`.
 2. Envía `vi-ytm.elf` al cargador (puerto 9021), con PS5Upload o con
    `nc 192.168.1.50 9021 < build/vi-ytm.elf`. Se puede enviar antes o después de abrir el juego.
-3. Abre `http://<IP-de-la-PS5>:9201/`, pega la playlist y pulsa **Cargar playlist**. La URL, el volumen y la
-   posición en la playlist se guardan en `/data/vi-ytm/settings.json` y se recuperan en el siguiente arranque.
-4. En un vehículo, abre la rueda de radio: **YT Music** es la última emisora, con el icono de YT Music y la etiqueta
+3. Abre `http://<IP-de-la-PS5>:9201/` y elige qué suena:
+   - **Con tu cuenta**: pulsa **Iniciar sesión con YouTube**, introduce el código que aparece en
+     `google.com/device` desde el móvil y elige una de tus playlists (también privadas, «Música que me gusta» y mixes).
+   - **Sin cuenta**: pega el enlace de una playlist pública o de una canción y pulsa **Cargar playlist**.
+
+   La URL, el nombre, el volumen y la posición en la playlist se guardan en `/data/vi-ytm/settings.json` y se
+   recuperan en el siguiente arranque.
+4. En un vehículo, abre la rueda de radio: la emisora es la última de la rueda, con el nombre de la playlist elegida («YT Music»
+   con una canción suelta), con el icono de YT Music y la etiqueta
    como la de las emisoras del juego: el nombre, el tema, el artista y, abajo, «L2 Cambiar canción R2».
 
 Volver a enviar el payload **lo actualiza**: la copia nueva pide a la anterior que salga y ocupa su sitio. Nunca hay
@@ -28,7 +34,16 @@ dos copias, la emisora no se duplica y no hace falta reiniciar el juego.
 
 ## Uso
 
-- Web (`:9201`): cargar playlist o canción, anterior/siguiente, pausa, reproducir, detener, volumen (0–200 %; con
+### Cuenta de YouTube
+
+- Inicio de sesión por código de TV (el método de la app de YouTube para televisores; `vendor/yt/yt/auth.cpp`, de
+  youtube-tv). No hacen falta cookies. La sesión (solo el token de renovación) queda en `/data/vi-ytm/auth.json` y se
+  renueva sola.
+- **Cerrar sesión** borra la sesión solo de la consola. No se revoca en Google a propósito: el permiso es el de
+  «YouTube para TV» y revocarlo podría cerrar también YouTube en tus televisores.
+- La web no muestra nunca el token; cualquiera en tu red local puede, eso sí, ver tus playlists y elegir qué suena.
+
+- Web (`:9201`): cuenta y playlists, cargar playlist o canción por enlace, anterior/siguiente, pausa, reproducir, detener, volumen (0–200 %; con
   100 % se oye al nivel de las demás emisoras, por encima puede saturar) y elegir un tema de la cola.
 - Rueda de radio abierta sobre YT Music: **R2** = siguiente, **L2** = anterior. El título se actualiza sin cerrar la
   rueda.
@@ -39,6 +54,8 @@ dos copias, la emisora no se duplica y no hace falta reiniciar el juego.
 
 - `src/main.cpp`: servicio, web, cola, configuración y controles (UDP local 9112; el puerto 9118 es el candado de
   instancia única).
+- `src/account.cpp`: sesión y páginas de la cuenta con el cliente TVHTML5 (biblioteca de YouTube Music
+  `FEmusic_liked_playlists` + `FEplaylist_aggregation`, playlists `VL<id>` paginadas de 15 en 15, mixes por `/next`).
 - `src/source.cpp` y `vendor/yt`: cliente InnerTube. La playlist se lee con el cliente WEB y el audio se obtiene del
   primero que funcione entre ANDROID_VR, VISIONOS, TVHTML5 y WEB (hoy responde VISIONOS, itag 251 Opus). Descarga por
   bloques de 256 KB y precarga del siguiente tema.
@@ -83,7 +100,9 @@ zonas están documentadas en `vendor/vipatch/caves.map`.
 
 - Solo playlists o canciones públicas; sin cuenta de YouTube. Si YouTube cambia sus clientes, la obtención del audio
   puede dejar de funcionar hasta adaptar `vendor/yt`.
-- Hoy solo se lee la primera página de la playlist (27 temas en la de prueba).
+- Se cargan como mucho ~1500 canciones por playlist con cuenta (1000 sin ella); empieza a sonar con la primera página.
+- Los mixes de artistas de YouTube Music (p. ej. «Flow Pesado») no se pueden cargar; los mixes de una canción traen una
+  tanda de unas 13 canciones.
 - Tras actualizar o reiniciar el payload se conserva el tema, pero no el punto dentro de la canción.
 - Las direcciones son las de este build del juego; con otra versión del juego el payload no aplica nada y lo dice en
   el registro.

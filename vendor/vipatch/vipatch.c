@@ -1689,6 +1689,7 @@ static void ri_song(void) {
 #define STATION_NAME "YT Music"                  /* vi-ytm: wheel name of the station */
 #define RI_STG     0xE804CC0u                    /* song name, written by vi-radio.elf */
 #define RI_ART     0xE805400u                    /* vi-ytm: artist name, written by the player (0x100) */
+#define RI_STN     0xE805500u                    /* vi-ytm: station name = the playlist's title (0x100); empty = STATION_NAME */
 #define RI_LBL_A   0xE805600u                    /* vi-ytm: was 0xE804D80 / 0xE804E80 (0x80 each): too short for 4 lines */
 #define RI_LBL_B   0xE805800u
 #define RI_LBL_N   0x200u
@@ -1724,15 +1725,17 @@ static void ri_label(void) {
     static int seen; static int64_t seen_t;
     if (on != seen) { seen = on; seen_t = now_ms(); }
     if (now_ms() - seen_t >= 500) g_lbl_on = seen == 1;
-    char art[96] = {0};
+    char art[96] = {0}, stn[96] = {0};
+    phys_rw(g_base + RI_STN, stn, sizeof stn - 1, 0);
+    lbl_cut(stn, 60); if (!stn[0]) snprintf(stn, sizeof stn, STATION_NAME);
     phys_rw(g_base + RI_STG, song, sizeof song - 1, 0);
     phys_rw(g_base + RI_ART, art, sizeof art - 1, 0);
     if (g_lbl_on && song[0]) {                     /* vi-ytm: laid out like the game's skippable stations (Worldwide FM):
                                                       L2 -- change song -- R2 / station / song / artist */
         lbl_cut(song, 90); lbl_cut(art, 90);
-        snprintf(t, sizeof t, STATION_NAME "~n~%s%s%s~n~~INPUT_SCRIPT_LT~   Cambiar canci\xc3\xb3n   ~INPUT_SCRIPT_RT~",
-                 song, art[0] ? "~n~" : "", art);
-    } else snprintf(t, sizeof t, STATION_NAME);
+        snprintf(t, sizeof t, "%s~n~%s%s%s~n~~INPUT_SCRIPT_LT~   Cambiar canci\xc3\xb3n   ~INPUT_SCRIPT_RT~",
+                 stn, song, art[0] ? "~n~" : "", art);
+    } else snprintf(t, sizeof t, "%s", stn);
     size_t l = strlen(g_lbl_last) + 1;                 /* the bss clear or the capture cave wrote over our text: again */
     if (mine && g_lbl_last[0] && (rc_rd(str, now, l) || memcmp(now, g_lbl_last, l))) g_lbl_last[0] = 0;
     if (!strcmp(t, g_lbl_last)) return;

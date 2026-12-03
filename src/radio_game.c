@@ -33,7 +33,9 @@ int radio_pcm_push(const int16_t *pcm,size_t frames){
 }
 void radio_pcm_flush(void){pthread_mutex_lock(&radio_mutex);struct stream_ring s;if(ring_read(&s)){uint32_t req=s.flushreq+1;kernel_proc_copyin(g_pid,&req,(intptr_t)(g_base+RI_ST+0x40),4);}pthread_mutex_unlock(&radio_mutex);}
 void radio_volume(int v){if(v<0)v=0;if(v>200)v=200;float gain=(float)v/100/32768;pthread_mutex_lock(&radio_mutex);if(radio_attached)kernel_proc_copyin(g_pid,&gain,(intptr_t)(g_base+RI_ST+0x20),4);pthread_mutex_unlock(&radio_mutex);}
-void radio_track_title(const char *title,const char *artist){char text[192],art[192];snprintf(text,sizeof text,"%s",title?title:"");snprintf(art,sizeof art,"%s",artist?artist:"");pthread_mutex_lock(&radio_mutex);if(radio_attached){phys_rw(g_base+RI_ART,art,strlen(art)+1,1);phys_rw(g_base+RI_STG,text,strlen(text)+1,1);}pthread_mutex_unlock(&radio_mutex);}
+static char radio_station[160];
+void radio_station_name(const char *name){pthread_mutex_lock(&radio_mutex);snprintf(radio_station,sizeof radio_station,"%s",name?name:"");if(radio_attached)phys_rw(g_base+RI_STN,radio_station,strlen(radio_station)+1,1);pthread_mutex_unlock(&radio_mutex);}
+void radio_track_title(const char *title,const char *artist){char text[192],art[192];snprintf(text,sizeof text,"%s",title?title:"");snprintf(art,sizeof art,"%s",artist?artist:"");pthread_mutex_lock(&radio_mutex);if(radio_attached){phys_rw(g_base+RI_STN,radio_station,strlen(radio_station)+1,1);phys_rw(g_base+RI_ART,art,strlen(art)+1,1);phys_rw(g_base+RI_STG,text,strlen(text)+1,1);}pthread_mutex_unlock(&radio_mutex);}
 int radio_game_diag(char *out,size_t cap){pthread_mutex_lock(&radio_mutex);struct stream_ring s;int ok=ring_read(&s);if(!ok)memset(&s,0,sizeof s);
  int n=snprintf(out,cap,"{\"attached\":%d,\"own\":%d,\"rc_state\":%d,\"inject\":%d,\"station\":\"%llx\",\"target\":%u,\"name_hook\":%d,\"ring\":\"%llx\",\"w\":%u,\"r\":%u,\"calls\":%u,\"hits\":%u,\"under\":%u,\"allocs\":%u,\"frames\":%u}",
   radio_attached,g_own,g_rc_state,g_ri,(unsigned long long)g_ri_st,g_ri_target,name_ready,(unsigned long long)s.ring,s.w,s.r,s.calls,s.hits,s.under,s.allocs,s.frames);

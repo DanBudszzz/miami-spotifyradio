@@ -1,4 +1,5 @@
 #include "source.h"
+#include "account.h"
 #include "yt/innertube.hpp"
 #include "yt/decipher.hpp"
 #include "yt/log.hpp"
@@ -17,15 +18,21 @@ std::string source_id(const std::string &v,const std::string &key){
  if(s.empty()||s.size()>160)return {};for(unsigned char c:s)if(!isalnum(c)&&c!='_'&&c!='-')return {};return s;
 }
 static std::string artist_name(std::string a){static const char *const tails[]={" - Topic","VEVO"};for(const char*t:tails){size_t n=strlen(t);if(a.size()>n&&a.compare(a.size()-n,n,t)==0)a.erase(a.size()-n);}while(!a.empty()&&a.back()==' ')a.pop_back();return a;}
-std::vector<Track> source_playlist(const std::string &v,std::string &error){
- yt::InnerTube y;y.set_timeout(8);std::vector<Track> tracks;std::set<std::string> seen;std::string id=source_id(v,"list");
- if(id.empty()){id=source_id(v,"v");if(id.size()==11)return {{id,id}};error="Enlace de playlist o cancion de YouTube no valido";return {};}
- yt::FeedPage page;std::string token;std::set<std::string> tokens;
- for(int i=0;i<20;i++){if(!y.playlist(id,&page,token)){error=page.error;return {};}
-  for(auto &item:page.items)if(item.video_id.size()==11&&seen.insert(item.video_id).second)tracks.push_back({item.video_id,item.title,artist_name(item.author)});
-  token=page.continuation;if(token.empty()||!tokens.insert(token).second||tracks.size()>=1000)break;
+bool source_playlist(const std::string &v,std::string &name,std::string &error,const std::function<bool(const std::vector<Track>&)> &page){
+ name.clear();std::string id=source_id(v,"list");
+ if(id.empty()){id=source_id(v,"v");if(id.size()==11){page({{id,id,{}}});return true;}error="Enlace de playlist o cancion de YouTube no valido";return false;}
+ std::string token=account_token();
+ if(!token.empty()){std::string e;if(account_playlist(token,id,name,e,page))return true;yt::log::line("playlist %s through the account failed (%s): anonymous",id.c_str(),e.c_str());}
+ name=public_playlist_name(id);
+ yt::InnerTube y;y.set_timeout(8);std::vector<Track> tracks;std::set<std::string> seen;
+ yt::FeedPage fp;std::string token2;std::set<std::string> tokens;
+ for(int i=0;i<20;i++){if(!y.playlist(id,&fp,token2)){if(tracks.empty()){error=fp.error.empty()?"YouTube no entrego la playlist":fp.error;return false;}break;}
+  size_t before=tracks.size();
+  for(auto &item:fp.items)if(item.video_id.size()==11&&seen.insert(item.video_id).second)tracks.push_back({item.video_id,item.title,artist_name(item.author)});
+  if(tracks.size()>before&&!page(tracks))return true;
+  token2=fp.continuation;if(token2.empty()||!tokens.insert(token2).second||tracks.size()>=1000)break;
  }
- if(tracks.empty())error="La playlist esta vacia, es privada o YouTube no la entrego";return tracks;
+ if(tracks.empty()){error="La playlist esta vacia, es privada o YouTube no la entrego";return false;}return true;
 }
 struct Transfer{Song *song;const std::atomic<unsigned>*generation;unsigned expected;};
 static size_t collect(char *p,size_t a,size_t b,void *opaque){auto&t=*(Transfer*)opaque;size_t n=a*b;if(t.generation->load()!=t.expected||n>32*1024*1024-t.song->bytes.size())return 0;t.song->bytes.insert(t.song->bytes.end(),p,p+n);return n;}

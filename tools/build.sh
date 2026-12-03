@@ -12,7 +12,7 @@ cxx="$PS5_PAYLOAD_SDK/bin/prospero-clang++"
 "$cc" -O2 -I vendor/yt -c vendor/yt/third_party/yyjson/yyjson.c -o build/yyjson.o
 "$cc" -O2 -I vendor/vipatch -c src/radio_game.c -o build/radio_game.o
 "$cxx" -std=c++20 -O2 -I vendor/yt -I"$RADIO_PORTS/include" -I src \
- src/main.cpp src/source.cpp src/decode.cpp src/http_curl.cpp vendor/yt/yt/{types,http,innertube,decipher,log}.cpp \
+ src/main.cpp src/account.cpp src/source.cpp src/decode.cpp src/http_curl.cpp vendor/yt/yt/{types,http,innertube,decipher,log,auth}.cpp \
  build/curl_compat.o build/yyjson.o build/radio_game.o -L"$RADIO_PORTS/lib" \
  -Wl,--start-group -lavformat -lavcodec -lswresample -lavutil -lcurl -lpsl -lssl -lcrypto -lzstd -lz -liconv -llzma -lx264 -lbz2 -Wl,--end-group -Wl,--wrap=fcntl \
  -o build/vi-ytm.elf

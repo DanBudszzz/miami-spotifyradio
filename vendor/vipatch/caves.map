@@ -49,7 +49,7 @@ bss    | 0xE7C6B00 | 0xE7C6C10   | Gyro aim XML           |          | gyro/xml 
 own    | 0xE804CC0 | 0xE804F60   | Custom radio           |          | song text, labels A/B, inject state, icon, counters (vi-ytm: was bss 0xE7C6CC0, another payload reg_shared page)
 bss    | 0xE7C7020 | 0xE7C70F0   | Unlock hidden settings |          | row blocks 17-18 (No Camera Shake, Gyro Sensitivity Y)
 own    | 0xE805180 | 0xE8051C0   | Custom radio           |          | name capture result (ptr, hits, 0x30 copy) (vi-ytm: was bss 0xE7C7180)
-own    | 0xE805400 | 0xE805A00   | Custom radio           |          | vi-ytm: artist text RI_ART (0x100), wheel labels A/B (0x200 each, were 0xE804D80 / 0xE804E80)
+own    | 0xE805400 | 0xE805A00   | Custom radio           |          | vi-ytm: artist text RI_ART (0x100), station name RI_STN (0x100), wheel labels A/B (0x200 each, were 0xE804D80 / 0xE804E80)
 bss    | 0xE7C7200 | 0xE7C7210   | Unlock hidden settings |          |
 bss    | 0xE7C72C0 | 0xE7C7370   | Unlock hidden settings |          | ROWTAB (21 rows + 0)
 bss    | 0xE7C7380 | 0xE7C7450   | Unlock hidden settings |          | row blocks 19-20 (Gyro Invert X / Y)

@@ -2,8 +2,11 @@
 #include <string>
 #include <vector>
 #include <atomic>
+#include <functional>
 struct Track{std::string id,title,artist;};
 struct Song{Track track;std::vector<unsigned char> bytes;std::string error;};
 std::string source_id(const std::string &value,const std::string &key);
-std::vector<Track> source_playlist(const std::string &value,std::string &error);
+// Reads a playlist page by page: page() gets all songs so far after each page (false = stop). Signed in, through the
+// account (private playlists too); otherwise anonymously. name = the playlist's title (empty for a single song).
+bool source_playlist(const std::string &value,std::string &name,std::string &error,const std::function<bool(const std::vector<Track>&)> &page);
 Song source_song(const Track &track,const std::atomic<unsigned> &generation,unsigned expected);
