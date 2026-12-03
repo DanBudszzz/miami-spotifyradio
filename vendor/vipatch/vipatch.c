@@ -1688,12 +1688,20 @@ static void ri_song(void) {
    before anyone opens the wheel. Not that object: the capture waits for the wheel as before. */
 #define STATION_NAME "YT Music"                  /* vi-ytm: wheel name of the station */
 #define RI_STG     0xE804CC0u                    /* song name, written by vi-radio.elf */
-#define RI_LBL_A   0xE804D80u
-#define RI_LBL_B   0xE804E80u
-#define RI_LBL_N   0x80u
+#define RI_ART     0xE805400u                    /* vi-ytm: artist name, written by the player (0x100) */
+#define RI_LBL_A   0xE805600u                    /* vi-ytm: was 0xE804D80 / 0xE804E80 (0x80 each): too short for 4 lines */
+#define RI_LBL_B   0xE805800u
+#define RI_LBL_N   0x200u
 #define RI_LBL_OBJ 0x80616726D10ull
 static uint64_t g_lbl_obj, g_lbl_orig; static char g_lbl_last[RI_LBL_N]; static int g_lbl_pre, g_lbl_on;
 static int g_lv_req; static int64_t g_lv_req_t; static char g_lv_prev[RI_LBL_N];   /* live label: the text changed (lv_tick) */
+static void lbl_cut(char *s, size_t max) {        /* at most max bytes, never inside a UTF-8 character; no '~' (game codes) */
+    for (char *p = s; *p; p++) if (*p == '~') *p = '-';
+    size_t n = strlen(s);
+    if (n <= max) return;
+    n = max; while (n && ((unsigned char)s[n] & 0xC0) == 0x80) n--;
+    s[n] = 0;
+}
 static void ri_label(void) {
     if (g_rc_cap == 1 && !g_lbl_pre) {             /* first view: fill the capture slot ourselves (lowbit) */
         uint32_t hits = 0; uint64_t vt = 0, str = 0; char tail[20] = {0};
@@ -1716,13 +1724,14 @@ static void ri_label(void) {
     static int seen; static int64_t seen_t;
     if (on != seen) { seen = on; seen_t = now_ms(); }
     if (now_ms() - seen_t >= 500) g_lbl_on = seen == 1;
+    char art[96] = {0};
     phys_rw(g_base + RI_STG, song, sizeof song - 1, 0);
-    if (g_lbl_on && song[0]) {                     /* R2 / L2 hint with the game's own glyphs (lowbit's label) */
-        static const char hint[] = "~n~~INPUT_SCRIPT_LT~ ~INPUT_SCRIPT_RT~ Cambiar tema";
-        size_t room = RI_LBL_N - 1 - (sizeof STATION_NAME - 1) - 3 - (sizeof hint - 1), n = strnlen(song, sizeof song - 1);
-        if (n > room) { n = room; while (n && ((unsigned char)song[n] & 0xC0) == 0x80) n--; }
-        song[n] = 0;
-        snprintf(t, sizeof t, STATION_NAME "~n~%s%s", song, hint);
+    phys_rw(g_base + RI_ART, art, sizeof art - 1, 0);
+    if (g_lbl_on && song[0]) {                     /* vi-ytm: laid out like the game's skippable stations (Worldwide FM):
+                                                      L2 -- change song -- R2 / station / song / artist */
+        lbl_cut(song, 90); lbl_cut(art, 90);
+        snprintf(t, sizeof t, "~INPUT_SCRIPT_LT~ \xe2\x80\x94\xe2\x80\x94 Cambiar canci\xc3\xb3n \xe2\x80\x94\xe2\x80\x94 ~INPUT_SCRIPT_RT~~n~" STATION_NAME "~n~%s%s%s",
+                 song, art[0] ? "~n~" : "", art);
     } else snprintf(t, sizeof t, STATION_NAME);
     size_t l = strlen(g_lbl_last) + 1;                 /* the bss clear or the capture cave wrote over our text: again */
     if (mine && g_lbl_last[0] && (rc_rd(str, now, l) || memcmp(now, g_lbl_last, l))) g_lbl_last[0] = 0;

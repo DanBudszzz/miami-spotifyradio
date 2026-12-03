@@ -46,7 +46,7 @@ static void action(const std::string&a,int value){
  }}
  if(flush)radio_pcm_flush();if(volume>=0)radio_volume(volume);
 }
-static std::string status(){uint32_t ring[8];int ready=radio_game_status(ring);char diag[512];radio_game_diag(diag,sizeof diag);std::lock_guard<std::mutex> lock(mutex_);std::string s="{\"pid\":"+std::to_string(getpid())+",\"state\":"+quote(state_)+",\"title\":"+quote(title_)+",\"error\":"+quote(error_)+",\"url\":"+quote(url_)+",\"index\":"+std::to_string(index_)+",\"volume\":"+std::to_string(volume_)+",\"game_ready\":"+(ready?"true":"false")+",\"audio_blocks\":"+std::to_string(ring[6])+",\"game\":"+diag+",\"queue\":[";for(size_t i=0;i<queue_.size();i++){if(i)s+=',';s+="{\"id\":"+quote(queue_[i].id)+",\"title\":"+quote(queue_[i].title)+"}";}return s+"]}";}
+static std::string status(){uint32_t ring[8];int ready=radio_game_status(ring);char diag[512];radio_game_diag(diag,sizeof diag);std::lock_guard<std::mutex> lock(mutex_);std::string s="{\"pid\":"+std::to_string(getpid())+",\"state\":"+quote(state_)+",\"title\":"+quote(title_)+",\"error\":"+quote(error_)+",\"url\":"+quote(url_)+",\"index\":"+std::to_string(index_)+",\"volume\":"+std::to_string(volume_)+",\"game_ready\":"+(ready?"true":"false")+",\"audio_blocks\":"+std::to_string(ring[6])+",\"game\":"+diag+",\"queue\":[";for(size_t i=0;i<queue_.size();i++){if(i)s+=',';s+="{\"id\":"+quote(queue_[i].id)+",\"title\":"+quote(queue_[i].title)+",\"artist\":"+quote(queue_[i].artist)+"}";}return s+"]}";}
 static void player(){
  std::future<Song> ahead;std::string ahead_id;std::shared_ptr<std::atomic<unsigned>> ahead_cancel;
  for(;;){unsigned epoch;Track track;size_t idx;std::string load;
@@ -54,7 +54,7 @@ static void player(){
   if(!load.empty()){std::string error;auto tracks=source_playlist(load,error);std::lock_guard<std::mutex> lock(mutex_);if(generation.load()==epoch){error_=error;if(error.empty()){bool same=load==url_||url_.empty();queue_=std::move(tracks);index_=0;if(same&&!saved_track_.empty()){if(saved_index_<queue_.size()&&queue_[saved_index_].id==saved_track_)index_=saved_index_;else for(size_t i=0;i<queue_.size();i++)if(queue_[i].id==saved_track_){index_=i;break;}}saved_track_.clear();url_=load;stopped_=false;paused_=false;save_locked();}else state_="No se pudo cargar la playlist";}continue;}
   {std::lock_guard<std::mutex> lock(mutex_);if(stopped_||paused_||queue_.empty()){track={};}else{idx=index_;track=queue_[idx];state_="Preparando audio";error_.clear();}}
   if(track.id.empty()){wait_ms(100);continue;}
-  if(track.title!=track.id){radio_track_title(track.title.c_str());std::lock_guard<std::mutex> lock(mutex_);title_=track.title;}
+  if(track.title!=track.id){radio_track_title(track.title.c_str(),track.artist.c_str());std::lock_guard<std::mutex> lock(mutex_);title_=track.title;}
   Song song;
   if(ahead.valid()){if(ahead_id!=track.id)ahead_cancel->store(1);auto cached=ahead.get();if(ahead_id==track.id&&!cached.bytes.empty())song=std::move(cached);}
   if(song.bytes.empty()&&generation.load()==epoch)song=source_song(track,generation,epoch);
@@ -62,10 +62,10 @@ static void player(){
   if(song.bytes.empty()){{std::lock_guard<std::mutex> lock(mutex_);error_=song.error;state_="No se pudo reproducir la cancion";stopped_=true;}continue;}
   Track next;{std::lock_guard<std::mutex> lock(mutex_);if(generation.load()!=epoch)continue;title_=song.track.title;state_="Reproduciendo";next=queue_[(idx+1)%queue_.size()];save_locked();}
   ahead_id=next.id;ahead_cancel=std::make_shared<std::atomic<unsigned>>(0);{auto tok=ahead_cancel;ahead=std::async(std::launch::async,[next,tok]{return source_song(next,*tok,0);});}
-  radio_track_title(song.track.title.c_str());
+  radio_track_title(song.track.title.c_str(),song.track.artist.c_str());
   std::string error;bool done=decode_audio(song.bytes,[&](const int16_t*pcm,size_t frames){
    size_t pos=0;while(pos<frames){if(generation.load()!=epoch)return false;bool pause,stop;int volume;{std::lock_guard<std::mutex> lock(mutex_);pause=paused_;stop=stopped_;volume=volume_;}if(stop)return false;if(pause){wait_ms(20);continue;}
-    int n=radio_pcm_push(pcm+pos*2,frames-pos);if(n>0){pos+=(size_t)n;radio_volume(volume);radio_track_title(song.track.title.c_str());std::lock_guard<std::mutex> lock(mutex_);state_="Reproduciendo";}else{if(n<0){std::lock_guard<std::mutex> lock(mutex_);state_="Esperando radio del juego";}wait_ms(5);}
+    int n=radio_pcm_push(pcm+pos*2,frames-pos);if(n>0){pos+=(size_t)n;radio_volume(volume);radio_track_title(song.track.title.c_str(),song.track.artist.c_str());std::lock_guard<std::mutex> lock(mutex_);state_="Reproduciendo";}else{if(n<0){std::lock_guard<std::mutex> lock(mutex_);state_="Esperando radio del juego";}wait_ms(5);}
    }return true;
   },error);
   std::lock_guard<std::mutex> lock(mutex_);if(generation.load()==epoch){if(done)index_=(idx+1)%queue_.size();else{error_=error;state_="Error de audio";stopped_=true;}}

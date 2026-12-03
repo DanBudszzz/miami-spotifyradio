@@ -9,18 +9,20 @@
 #include <set>
 #include <algorithm>
 #include <cctype>
+#include <cstring>
 std::string source_id(const std::string &v,const std::string &key){
  std::string s=v;if(v.find("://")!=std::string::npos){auto start=v.find("://")+3;auto end=v.find('/',start);std::string host=v.substr(start,end-start);if(host!="music.youtube.com"&&host!="www.youtube.com"&&host!="youtube.com"&&host!="youtu.be")return {};
   auto q=v.find(key+"=");if(q!=std::string::npos){q+=key.size()+1;s=v.substr(q,v.find_first_of("&#",q)-q);}else if(key=="v"&&host=="youtu.be"&&end!=std::string::npos)s=v.substr(end+1,v.find_first_of("?#",end+1)-end-1);else return {};
  }
  if(s.empty()||s.size()>160)return {};for(unsigned char c:s)if(!isalnum(c)&&c!='_'&&c!='-')return {};return s;
 }
+static std::string artist_name(std::string a){static const char *const tails[]={" - Topic","VEVO"};for(const char*t:tails){size_t n=strlen(t);if(a.size()>n&&a.compare(a.size()-n,n,t)==0)a.erase(a.size()-n);}while(!a.empty()&&a.back()==' ')a.pop_back();return a;}
 std::vector<Track> source_playlist(const std::string &v,std::string &error){
  yt::InnerTube y;y.set_timeout(8);std::vector<Track> tracks;std::set<std::string> seen;std::string id=source_id(v,"list");
  if(id.empty()){id=source_id(v,"v");if(id.size()==11)return {{id,id}};error="Enlace de playlist o cancion de YouTube no valido";return {};}
  yt::FeedPage page;std::string token;std::set<std::string> tokens;
  for(int i=0;i<20;i++){if(!y.playlist(id,&page,token)){error=page.error;return {};}
-  for(auto &item:page.items)if(item.video_id.size()==11&&seen.insert(item.video_id).second)tracks.push_back({item.video_id,item.title});
+  for(auto &item:page.items)if(item.video_id.size()==11&&seen.insert(item.video_id).second)tracks.push_back({item.video_id,item.title,artist_name(item.author)});
   token=page.continuation;if(token.empty()||!tokens.insert(token).second||tracks.size()>=1000)break;
  }
  if(tracks.empty())error="La playlist esta vacia, es privada o YouTube no la entrego";return tracks;
@@ -57,7 +59,7 @@ Song source_song(const Track &track,const std::atomic<unsigned> &generation,unsi
     if(f.content_length<=0&&song.bytes.size()-before<chunk){complete=true;break;}
    }
    yt::log::line("audio id=%s client=%s itag=%d http=%ld bytes=%zu complete=%d result=%d",track.id.c_str(),v.client.c_str(),f.itag,status,song.bytes.size(),complete,(int)rc);
-   if(complete&&rc==CURLE_OK&&!song.bytes.empty()){if(!v.title.empty())song.track.title=v.title;return song;}error="YouTube audio HTTP "+std::to_string(status)+" / "+curl_easy_strerror(rc);
+   if(complete&&rc==CURLE_OK&&!song.bytes.empty()){if(!v.title.empty())song.track.title=v.title;if(song.track.artist.empty())song.track.artist=artist_name(v.author);return song;}error="YouTube audio HTTP "+std::to_string(status)+" / "+curl_easy_strerror(rc);
   }
  }
  song.bytes.clear();song.error=error.empty()?"YouTube no ofrecio audio reproducible":error;return song;
