@@ -32,7 +32,7 @@ int radio_pcm_push(const int16_t *pcm,size_t frames){
  pthread_mutex_unlock(&radio_mutex);return n;
 }
 void radio_pcm_flush(void){pthread_mutex_lock(&radio_mutex);struct stream_ring s;if(ring_read(&s)){uint32_t req=s.flushreq+1;kernel_proc_copyin(g_pid,&req,(intptr_t)(g_base+RI_ST+0x40),4);}pthread_mutex_unlock(&radio_mutex);}
-void radio_volume(int v){if(v<0)v=0;if(v>100)v=100;float gain=(float)v/100/32768;pthread_mutex_lock(&radio_mutex);if(radio_attached)kernel_proc_copyin(g_pid,&gain,(intptr_t)(g_base+RI_ST+0x20),4);pthread_mutex_unlock(&radio_mutex);}
+void radio_volume(int v){if(v<0)v=0;if(v>200)v=200;float gain=(float)v/100/32768;pthread_mutex_lock(&radio_mutex);if(radio_attached)kernel_proc_copyin(g_pid,&gain,(intptr_t)(g_base+RI_ST+0x20),4);pthread_mutex_unlock(&radio_mutex);}
 void radio_track_title(const char *title){char text[192];snprintf(text,sizeof text,"%s",title?title:"");pthread_mutex_lock(&radio_mutex);if(radio_attached)phys_rw(g_base+RI_STG,text,strlen(text)+1,1);pthread_mutex_unlock(&radio_mutex);}
 int radio_game_diag(char *out,size_t cap){pthread_mutex_lock(&radio_mutex);struct stream_ring s;int ok=ring_read(&s);if(!ok)memset(&s,0,sizeof s);
  int n=snprintf(out,cap,"{\"attached\":%d,\"own\":%d,\"rc_state\":%d,\"inject\":%d,\"station\":\"%llx\",\"target\":%u,\"name_hook\":%d,\"ring\":\"%llx\",\"w\":%u,\"r\":%u,\"calls\":%u,\"hits\":%u,\"under\":%u,\"allocs\":%u,\"frames\":%u}",
@@ -105,7 +105,7 @@ void *radio_game_run(void *unused){
    pthread_mutex_unlock(&radio_mutex);
   }
   int64_t slow=0,fast=0;
-  while(find_game()==pid){pthread_mutex_lock(&radio_mutex);if(ready){int64_t t=now_ms();if(t>=slow){slow=t+1000;rc_tick();}if(t>=fast){fast=t+250;rc_fast();}rc_pad();if(name_ready&&g_rc_state==2&&g_ri==1){name_prefill();ri_label();}}pthread_mutex_unlock(&radio_mutex);usleep(50000);}
+  while(find_game()==pid){pthread_mutex_lock(&radio_mutex);if(ready){int64_t t=now_ms();if(t>=slow){slow=t+1000;rc_tick();}if(t>=fast){fast=t+250;rc_fast();}rc_pad();if(name_ready&&g_rc_state==2&&g_ri==1){name_prefill();ri_label();lv_tick();}}pthread_mutex_unlock(&radio_mutex);usleep(50000);}
   pthread_mutex_lock(&radio_mutex);radio_attached=0;g_game=0;g_pid=-1;g_own=0;pthread_mutex_unlock(&radio_mutex);
  }
  return NULL;

@@ -25,17 +25,17 @@ static std::atomic<unsigned> generation{1};
 static std::vector<Track> queue_;
 static std::string url_,pending_,title_,state_="Preparando radio",error_;
 static size_t index_=0;
-static int volume_=70;
+static int volume_=100;
 static bool paused_=false,stopped_=true;
 static void wait_ms(int ms){std::this_thread::sleep_for(std::chrono::milliseconds(ms));}
 static std::string quote(const std::string&s){std::string o="\"";const char*h="0123456789abcdef";for(unsigned char c:s){if(c=='"'||c=='\\'){o+='\\';o+=c;}else if(c<32){o+="\\u00";o+=h[c>>4];o+=h[c&15];}else o+=c;}return o+'"';}
 static std::string string_get(yyjson_val *v,const char*k){auto*x=yyjson_obj_get(v,k);const char*s=yyjson_get_str(x);return s?s:"";}
 static void save_locked(){std::string s="{\"url\":"+quote(url_)+",\"volume\":"+std::to_string(volume_)+"}";FILE*f=fopen("/data/vi-ytm/settings.json.tmp","w");if(f){bool ok=fwrite(s.data(),1,s.size(),f)==s.size();if(fclose(f))ok=false;if(ok)rename("/data/vi-ytm/settings.json.tmp","/data/vi-ytm/settings.json");}}
-static void load_settings(){FILE*f=fopen("/data/vi-ytm/settings.json","r");if(!f)return;char b[4096];size_t n=fread(b,1,sizeof b,f);fclose(f);yyjson_doc*d=yyjson_read(b,n,0);if(!d)return;auto*r=yyjson_doc_get_root(d);pending_=string_get(r,"url");auto*v=yyjson_obj_get(r,"volume");if(yyjson_is_int(v))volume_=std::max(0,std::min(100,(int)yyjson_get_int(v)));yyjson_doc_free(d);}
+static void load_settings(){FILE*f=fopen("/data/vi-ytm/settings.json","r");if(!f)return;char b[4096];size_t n=fread(b,1,sizeof b,f);fclose(f);yyjson_doc*d=yyjson_read(b,n,0);if(!d)return;auto*r=yyjson_doc_get_root(d);pending_=string_get(r,"url");auto*v=yyjson_obj_get(r,"volume");if(yyjson_is_int(v))volume_=std::max(0,std::min(200,(int)yyjson_get_int(v)));yyjson_doc_free(d);}
 static void action(const std::string&a,int value){
  bool flush=false;int volume=-1;
  {std::lock_guard<std::mutex> lock(mutex_);
- if(a=="volume"){volume_=std::max(0,std::min(100,value));volume=volume_;save_locked();}
+ if(a=="volume"){volume_=std::max(0,std::min(200,value));volume=volume_;save_locked();}
  else if(a=="pause"){paused_=true;state_="En pausa";flush=true;}
  else if(a=="resume"){paused_=false;stopped_=false;state_="Reproduciendo";}
  else if(a=="stop"){stopped_=true;state_="Detenido";generation++;flush=true;}
