@@ -1826,7 +1826,7 @@ static int lv_cfg(void) {
 static uint64_t lv_queue(lv_q *q) {
     uint64_t mgr = 0, tab = 0; uint32_t n = 0;
     static int64_t why_t;                                       /* vi-ytm diagnostics, every 20 s at most */
-    int why = now_ms() - why_t > 20000;
+    int why = g_lv_req && now_ms() - why_t > 3000;
     if (rc_rd(g_base + LV_EVENTS, &mgr, 8) || !mgr || rc_rd(mgr + 0x38, &tab, 8) || !tab || rc_rd(mgr + 0x30, &n, 4)) {
         if (why) { why_t = now_ms(); lg("Radio live label: queue manager %llx table %llx buckets %u: not readable", (unsigned long long)mgr, (unsigned long long)tab, n); }
         return 0;
@@ -1837,14 +1837,25 @@ static uint64_t lv_queue(lv_q *q) {
         if (rc_rd(tab + b * 0x210ull, bk, sizeof bk)) return 0;
         for (int s = 0; s < 16; s++) {
             memcpy(q, bk + 0x10 + s * 0x20, sizeof *q);
-            if (bk[s] < 0x80 && q->key == LV_LISTEN) {
+            if (bk[s] < 0x80 && (uint32_t)q->key == (uint32_t)LV_LISTEN) {   /* vi-ytm: low half (the high half may differ per launch) */
                 int ok = q->cap && q->cap <= 64 && q->ring && q->head < q->cap && q->count <= q->cap;
                 if (!ok && why) { why_t = now_ms(); lg("Radio live label: listener entry cap %u count %u head %u ring %llx: not usable", q->cap, q->count, q->head, (unsigned long long)q->ring); }
                 return ok ? tab + b * 0x210ull + 0x10 + s * 0x20ull : 0;
             }
         }
     }
-    if (why) { why_t = now_ms(); lg("Radio live label: listener %llx not in %u buckets (manager %llx)", (unsigned long long)LV_LISTEN, n & 0xFFFFFFF, (unsigned long long)mgr); }
+    if (why) {
+        why_t = now_ms(); char keys[600]; size_t o = 0; keys[0] = 0;
+        for (uint32_t b = 0; b < n && b < 4; b++) {
+            uint8_t bk[0x210];
+            if (rc_rd(tab + b * 0x210ull, bk, sizeof bk)) break;
+            for (int s = 0; s < 16 && o < sizeof keys - 40; s++) if (bk[s] < 0x80) {
+                lv_q e; memcpy(&e, bk + 0x10 + s * 0x20, sizeof e);
+                o += (size_t)snprintf(keys + o, sizeof keys - o, " %llx/%u/%u", (unsigned long long)e.key, e.cap, e.count);
+            }
+        }
+        lg("Radio live label: listener %llx not in %u buckets (manager %llx); keys:%s", (unsigned long long)LV_LISTEN, n & 0xFFFFFFF, (unsigned long long)mgr, keys);
+    }
     return 0;
 }
 /* the wheel's station list; Custom's index or -1 */
