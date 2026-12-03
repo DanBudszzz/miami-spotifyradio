@@ -1913,7 +1913,11 @@ static void lv_tick(void) {
     uint64_t st[64]; uint32_t wheel = 0; lv_ev last;
     if (g_lv.stage == 0) {
         if (!g_lv_req) return;
-        if (now - g_lv_req_t > 5000 || (!open && now - g_lv_req_t > 600)) { g_lv_req = 0; return; }   /* not shown now: built fresh on the next view */
+        if (now - g_lv_req_t > 5000 || (!open && now - g_lv_req_t > 600)) {   /* not shown now: built fresh on the next view */
+            lg("Radio live label: request dropped after %lld ms (wheel on Custom %d, input idle %d, queue %d count %u, queue quiet %lld ms)",
+               (long long)(now - g_lv_req_t), open, idle, e != 0, e ? q.count : 0, (long long)(now - g_lv.q_t));   /* vi-ytm diagnostics */
+            g_lv_req = 0; return;
+        }
         if (!open || now - g_lv.open_t < 150 || !idle || !e || now - g_lv.q_t < 150 || now - g_lv.last_hop < 700) return;   /* were 400 / 400 / 3000 ms */
         if (!strcmp(g_lbl_last, g_lv.done_for)) { g_lv_req = 0; return; }
         int idx = lv_stations(st, &wheel);
