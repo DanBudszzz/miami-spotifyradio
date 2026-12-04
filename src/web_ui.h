@@ -1,158 +1,218 @@
 #pragma once
 // The settings page. Its texts follow the console's language ("lang" in /api/status: es or en).
-static const char WEB_UI[]=R"HTML(<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#3B146B"><title>Miami YTRadio</title>
+static const char WEB_UI[]=R"HTML(<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1a12"><title>Miami SpotifyRadio</title>
 <style>
-:root{--card:rgba(52,16,96,.52);--card2:rgba(40,10,78,.5);--line:rgba(255,190,220,.16);--text:#fff4f8;--mute:#e0bfd6;--acc:#C9349B;--acc2:#FF9B55;--pink:#F36A78;--sun:#FFB458;--ok:#5ef2c0;--warn:#FFB458;--glass:blur(16px) saturate(1.25)}
-*{box-sizing:border-box}html,body{margin:0}html{background:#9a7fd6}
-body{color:var(--text);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;opacity:0;transition:opacity .2s;min-height:100vh}body.ready{opacity:1}
-body:before{content:'';position:fixed;inset:0;z-index:-2;background:#b58ad8 url(/bg.jpg) center bottom/cover no-repeat}
-body:after{content:'';position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(59,20,107,.32) 0%,rgba(59,20,107,.06) 40%,rgba(59,20,107,.12) 100%)}
-.wrap{max-width:880px;margin:0 auto;padding:22px 18px 70px}
+:root{--card:rgba(10,32,22,.72);--card2:rgba(6,24,16,.66);--line:rgba(30,215,96,.20);--text:#eafff3;--mute:#9fd3b5;--acc:#1ed760;--acc2:#0fa84a;--warn:#ffcc66;--err:#ff9c9c;--ok:#5ef2c0;--glass:blur(18px) saturate(1.3)}
+*{box-sizing:border-box}html,body{margin:0}html{background:#06140d}
+body{color:var(--text);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;opacity:0;transition:opacity .2s;min-height:100vh}
+body:before{content:'';position:fixed;inset:0;z-index:-2;background:#071b12 url(/bg.jpg) center bottom/cover no-repeat;filter:saturate(.35) brightness(.55) hue-rotate(60deg)}
+body:after{content:'';position:fixed;inset:0;z-index:-1;background:radial-gradient(1200px 600px at 20% -10%,rgba(30,215,96,.18),transparent 60%),linear-gradient(180deg,rgba(4,16,10,.55),rgba(4,16,10,.2) 40%,rgba(4,16,10,.65))}
+body.ready{opacity:1}
+.wrap{max-width:900px;margin:0 auto;padding:22px 18px 70px}
 header{display:flex;align-items:center;gap:14px;margin-bottom:18px}
-.logo{width:56px;height:56px;border-radius:0;flex:none;box-shadow:0 0 0 3px rgba(255,255,255,.18),0 6px 24px rgba(201,52,155,.5)}
-header h1{font-size:24px;margin:0;line-height:1.1;font-weight:800;letter-spacing:.02em;text-transform:uppercase;font-stretch:condensed;text-shadow:0 2px 14px rgba(59,20,107,.8)}
-header small{color:var(--mute);font-size:13px;text-shadow:0 1px 6px rgba(26,8,51,.9)}
-.pill{margin-left:auto;display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:13px;color:var(--mute);white-space:nowrap;-webkit-backdrop-filter:var(--glass);backdrop-filter:var(--glass)}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--warn)}.pill.on .dot{background:var(--ok);box-shadow:0 0 8px var(--ok)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px;margin:16px 0;-webkit-backdrop-filter:var(--glass);backdrop-filter:var(--glass);box-shadow:0 14px 40px rgba(20,4,40,.35)}
+.logo{width:54px;height:54px;border-radius:14px;flex:none;box-shadow:0 0 0 3px rgba(30,215,96,.25),0 8px 26px rgba(0,0,0,.5)}
+header h1{font-size:22px;margin:0;line-height:1.1;font-weight:800;letter-spacing:.01em;text-transform:uppercase}
+header small{color:var(--mute);font-size:13px}
+.pill{margin-left:auto;display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:99px;background:var(--card2);border:1px solid var(--line);font-size:13px;color:var(--mute);white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--warn)}.pill.on .dot{background:var(--acc);box-shadow:0 0 10px var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px;margin:16px 0;-webkit-backdrop-filter:var(--glass);backdrop-filter:var(--glass);box-shadow:0 16px 44px rgba(0,10,5,.45)}
 .now{position:relative;overflow:hidden;display:flex;gap:20px;align-items:center;padding:22px}
-.now .bgart{position:absolute;inset:-40px;background-size:cover;background-position:center;filter:blur(40px) saturate(1.3);opacity:.3;z-index:0}
+.bgart{position:absolute;inset:-50px;background-size:cover;background-position:center;filter:blur(46px) saturate(1.4);opacity:.28;z-index:0}
 .now>*:not(.bgart){position:relative;z-index:1}
-.cover{width:150px;height:150px;border-radius:16px;background:rgba(59,20,107,.7) center/cover;flex:none;box-shadow:0 10px 30px rgba(20,4,40,.6)}
-.info{flex:1;min-width:0}.eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--sun);font-weight:700}
-.title{font-size:24px;font-weight:800;margin:4px 0 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.artist{color:#f7dbe8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.state{color:var(--mute);font-size:13px;margin-top:6px}.err{color:#ffb3b3;font-size:13px;margin-top:4px}
+.cover{width:148px;height:148px;border-radius:16px;background:#08251a center/cover;flex:none;box-shadow:0 12px 34px rgba(0,0,0,.55);display:grid;place-items:center;color:#0b1a12;font-size:38px}
+.info{flex:1;min-width:0}.eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc);font-weight:800}
+.title{font-size:24px;font-weight:800;margin:5px 0 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.artist,.album{color:#cdeeda;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.state{color:var(--mute);font-size:13px;margin-top:7px}.err{color:var(--err);font-size:13px;margin-top:4px}
 .controls{display:flex;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap}
-button{font:inherit;color:var(--text);background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:12px;padding:10px 16px;cursor:pointer}
-button:hover,button:focus-visible{background:rgba(255,255,255,.16)}button:disabled{opacity:.5;cursor:default}
+button{font:inherit;color:var(--text);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:12px;padding:10px 16px;cursor:pointer}
+button:hover,button:focus-visible{background:rgba(30,215,96,.16)}button:disabled{opacity:.45;cursor:default}
 .ib{width:46px;height:46px;padding:0;border-radius:50%;display:grid;place-items:center}.ib svg{width:20px;height:20px;fill:currentColor}
-.big{width:58px;height:58px;background:linear-gradient(135deg,var(--pink),var(--sun));color:#3B146B;border:0;box-shadow:0 6px 20px rgba(255,155,85,.45)}.big:hover{background:linear-gradient(135deg,var(--pink),var(--sun));filter:brightness(1.08)}.big svg{width:24px;height:24px}
-.vol{display:flex;align-items:center;gap:8px;margin-left:auto;color:var(--mute);font-size:13px}.vol svg{width:18px;height:18px;fill:currentColor}
-input[type=range]{accent-color:var(--pink);width:130px}
-.primary{background:linear-gradient(135deg,var(--acc),var(--pink) 55%,var(--acc2));border:0;font-weight:700;padding:13px 22px;box-shadow:0 6px 22px rgba(201,52,155,.4)}.primary:hover{filter:brightness(1.08);background:linear-gradient(135deg,var(--acc),var(--pink) 55%,var(--acc2))}
+.big{width:58px;height:58px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#04130a;border:0;box-shadow:0 8px 24px rgba(30,215,96,.4)}
+.big svg{width:24px;height:24px}
+.vol{display:flex;align-items:center;gap:8px;margin-left:auto;color:var(--mute);font-size:13px}
+input[type=range]{accent-color:var(--acc);width:130px}
+.primary{background:linear-gradient(135deg,var(--acc),var(--acc2));border:0;color:#04130a;font-weight:800;padding:13px 24px;box-shadow:0 8px 26px rgba(30,215,96,.35)}
 .link{background:none;border:0;color:var(--mute);padding:6px 8px;text-decoration:underline}.link:hover{background:none;color:var(--text)}
-h2{font-size:19px;margin:0 0 4px;font-weight:800;letter-spacing:.02em}.sub{color:var(--mute);margin:0 0 16px;font-size:14px}
-.tabs{display:flex;gap:6px;background:rgba(20,4,40,.45);border:1px solid var(--line);padding:5px;border-radius:14px;margin-bottom:18px;width:max-content;max-width:100%}
-.tabs button{border:0;background:none;color:var(--mute);border-radius:10px;padding:8px 16px}.tabs button.sel{background:linear-gradient(135deg,rgba(201,52,155,.85),rgba(243,106,120,.85));color:#fff}
+h2{font-size:19px;margin:0 0 4px;font-weight:800}.sub{color:var(--mute);margin:0 0 16px;font-size:14px}
+.tabs{display:flex;gap:6px;background:rgba(4,16,10,.6);border:1px solid var(--line);padding:5px;border-radius:14px;margin-bottom:16px;width:max-content;max-width:100%}
+.tabs button{border:0;background:none;color:var(--mute);border-radius:10px;padding:8px 16px}.tabs button.sel{background:rgba(30,215,96,.2);color:#fff}
 .hidden{display:none!important}
-.steps{display:grid;gap:12px;margin:6px 0 16px}.step{display:flex;gap:12px;align-items:flex-start}.n{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--pink));display:grid;place-items:center;font-size:13px;font-weight:700;flex:none;font-style:normal}
-.code{font:700 34px/1.1 ui-monospace,Menlo,monospace;letter-spacing:4px;color:var(--sun);background:rgba(20,4,40,.55);border:1px dashed rgba(255,180,88,.5);border-radius:14px;padding:14px 18px;display:inline-block;margin:4px 0}
-a{color:var(--sun)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;max-height:620px;overflow:auto;padding:4px 6px 4px 2px}
-.tile{min-width:0;background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:10px;cursor:pointer;transition:transform .12s,border-color .12s;position:relative}
-.tile:hover{transform:translateY(-2px);border-color:rgba(243,106,120,.6)}.tile img,.tile .ph{width:100%;aspect-ratio:1;border-radius:11px;object-fit:cover;background:rgba(123,32,143,.5);display:block}
-.tile b{display:block;margin-top:8px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tile span{font-size:12px;color:var(--mute);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tile.active{border-color:var(--pink);box-shadow:0 0 0 2px rgba(243,106,120,.45),0 8px 26px rgba(201,52,155,.35)}.tile .badge{position:absolute;top:16px;left:16px;background:linear-gradient(135deg,var(--pink),var(--sun));color:#3B146B;font-size:11px;font-weight:800;padding:3px 8px;border-radius:99px}
-.row{display:flex;gap:10px;flex-wrap:wrap}.row input{flex:1;min-width:220px}
-input[type=url],input[type=search]{font:inherit;color:var(--text);background:rgba(20,4,40,.5);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-.bar{display:flex;align-items:center;gap:8px;margin-top:16px;flex-wrap:wrap}
-details summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px}details summary::-webkit-details-marker{display:none}
-details summary:after{content:'▾';color:var(--mute);margin-left:auto}details[open] summary:after{content:'▴'}
-.q{list-style:none;padding:0;margin:14px 0 0;max-height:420px;overflow:auto}.q li{display:flex;align-items:center;gap:12px;padding:8px;border-radius:12px;cursor:pointer}
-.q li:hover{background:rgba(255,255,255,.08)}.q img{width:44px;height:44px;border-radius:8px;object-fit:cover;background:rgba(123,32,143,.5);flex:none}
-.q .t{min-width:0}.q .t b,.q .t span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.q .t b{font-weight:500;font-size:14px}.q .t span{font-size:12px;color:var(--mute)}
-.songs{max-height:520px}.songs li .go{margin-left:auto;flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,var(--pink),var(--sun));color:#3B146B;opacity:.85}.songs li .go svg{width:16px;height:16px;fill:currentColor}.songs li:hover .go{opacity:1}.q li.cur{background:rgba(243,106,120,.18)}.q li.cur b{color:var(--sun);font-weight:700}
-.help{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;color:var(--mute);font-size:14px}.help div{background:rgba(20,4,40,.4);border:1px solid var(--line);border-radius:14px;padding:14px}.help b{color:var(--text);display:block;margin-bottom:4px}
-.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:rgba(59,20,107,.92);border:1px solid rgba(243,106,120,.6);color:#ffe3ea;padding:12px 18px;border-radius:12px;max-width:90vw;opacity:0;transition:opacity .2s;pointer-events:none}.toast.show{opacity:1}
-@media(max-width:620px){body:before{background-position:86% bottom}.now{flex-direction:column;text-align:center}.controls{justify-content:center}.vol{margin:6px auto 0}.cover{width:180px;height:180px}.info{width:100%}.pill span{display:none}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.wrap{padding:14px 12px 50px}.card{padding:16px}}
+input[type=text],input[type=url],input[type=search]{width:100%;font:inherit;color:var(--text);background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.pl{background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer;text-align:left;padding:0}
+.pl img,.pl .ph{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#0a2a1c}
+.pl .ph{display:grid;place-items:center;color:var(--acc);font-size:30px}
+.pl b{display:block;padding:8px 10px 2px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl span{display:block;padding:0 10px 10px;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ul.songs{list-style:none;margin:0;padding:0}
+ul.songs li{display:flex;gap:12px;align-items:center;padding:8px 6px;border-radius:12px;cursor:pointer}
+ul.songs li:hover{background:rgba(30,215,96,.12)}
+ul.songs img{width:46px;height:46px;border-radius:8px;object-fit:cover;background:#0a2a1c}
+ul.songs .t{min-width:0}ul.songs b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ul.songs span{color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.note{color:var(--mute);font-size:13px}.mono{font-family:ui-monospace,Menlo,monospace}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}.kv dt{color:var(--mute)}.kv dd{margin:0}
+.steps{display:grid;gap:10px;margin:10px 0}.step{display:flex;gap:12px;align-items:flex-start}.n{width:26px;height:26px;border-radius:50%;background:rgba(30,215,96,.22);color:var(--acc);display:grid;place-items:center;font-size:13px;font-weight:800;flex:none;font-style:normal}
+a{color:var(--acc)}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(80px);background:#0d2c1e;border:1px solid var(--line);color:var(--text);padding:11px 18px;border-radius:99px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 </style>
 <div class="wrap">
-<header><img class="logo" src="/logo.png" alt=""><div><h1 id="station">YT Music</h1><small data-t="tagline"></small></div><div class="pill" id="pill"><i class="dot"></i><span id="gameTxt"></span></div></header>
+<header><img class="logo" src="/logo.png" alt=""><div><h1>Miami SpotifyRadio</h1><small id="sub">Spotify en la radio del juego</small></div><span class="pill" id="pill"><i class="dot"></i><span id="pillText">…</span></span></header>
 
-<section class="card now"><div class="bgart" id="bgart"></div><div class="cover" id="cover"></div><div class="info">
-<div class="eyebrow" data-t="nowPlaying"></div><div class="title" id="title"></div><div class="artist" id="artist"></div><div class="state" id="state"></div><div class="err" id="error"></div>
-<div class="controls"><button class="ib" data-action="prev" id="bPrev"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
-<button class="ib big" id="bPlay"><svg viewBox="0 0 24 24" id="playIcon"><path d="M8 5v14l11-7z"/></svg></button>
-<button class="ib" data-action="next" id="bNext"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
-<div class="vol"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg><input id="volume" type="range" min="0" max="200" value="100"><span id="volumeText">100%</span></div></div>
-</div></section>
-
-<section class="card"><h2 data-t="choose"></h2><p class="sub" data-t="chooseSub"></p>
-<div class="tabs"><button id="tabMine" class="sel" data-t="tabMine"></button><button id="tabFind" data-t="tabFind"></button><button id="tabLink" data-t="tabLink"></button></div>
-<div id="paneMine">
- <div id="out"><p data-t="signInWhy"></p><button class="primary" id="login" data-t="signIn"></button></div>
- <div id="flow" class="hidden"><div class="steps">
-  <div class="step"><i class="n">1</i><div><span data-t="step1"></span> <a id="codeurl" target="_blank" rel="noopener"></a></div></div>
-  <div class="step"><i class="n">2</i><div><span data-t="step2"></span><br><span class="code" id="code"></span> <button class="link" id="copy" data-t="copy"></button></div></div>
-  <div class="step"><i class="n">3</i><div data-t="step3"></div></div></div>
-  <button id="cancel" data-t="cancel"></button></div>
- <div id="in" class="hidden"><div class="grid" id="playlists"></div><div class="bar"><button class="link" id="refresh" data-t="refresh"></button><button class="link" id="logout" data-t="signOut"></button></div></div>
- <p class="state" id="accState"></p><p class="err" id="accError"></p>
-</div>
-<div id="paneFind" class="hidden"><p class="sub" data-t="findSub"></p><form class="row" id="findForm"><input id="q" type="search" autocomplete="off" enterkeyhint="search"><button class="primary" id="findBtn" data-t="find"></button></form>
- <p class="state" id="findState"></p><ul class="q songs" id="results"></ul></div>
-<div id="paneLink" class="hidden"><p class="sub" data-t="linkSub"></p><div class="row"><input id="url" type="url" placeholder="https://music.youtube.com/playlist?list=…"><button class="primary" id="load" data-t="play"></button></div></div>
+<section class="card hidden" id="setup">
+  <h2 data-i18n="setupTitle">Primero, una app de Spotify</h2>
+  <p class="sub" data-i18n="setupSub">Cada instalación usa su propia app gratuita de Spotify (la consola no puede guardar un secreto compartido). Se tarda un minuto y solo hay que hacerlo una vez.</p>
+  <div class="steps">
+    <div class="step"><i class="n">1</i><div data-i18n="setup1">Entra en developer.spotify.com/dashboard y crea una app. Nombre libre, tipo «Web».</div></div>
+    <div class="step"><i class="n">2</i><div><span data-i18n="setup2">En Redirect URIs añade exactamente:</span> <span class="mono">http://127.0.0.1:9201/callback</span></div></div>
+    <div class="step"><i class="n">3</i><div data-i18n="setup3">Marca Web API, guarda, y copia el Client ID aquí.</div></div>
+  </div>
+  <input type="text" id="clientId" placeholder="Client ID (32 caracteres)" autocomplete="off" spellcheck="false">
+  <p style="margin:12px 0 0"><button class="primary" id="saveClient" data-i18n="save">Guardar</button></p>
+  <p class="err" id="setupErr"></p>
 </section>
 
-<section class="card"><details id="queueBox"><summary><h2 data-t="queue"></h2><span class="sub" id="qCount" style="margin:0"></span></summary><ul class="q" id="list"></ul></details></section>
+<section class="card now">
+  <div class="bgart" id="art"></div>
+  <div class="cover" id="cover">♪</div>
+  <div class="info">
+    <div class="eyebrow" id="eyebrow" data-i18n="now">Ahora en la radio</div>
+    <div class="title" id="title">—</div>
+    <div class="artist" id="artist"></div>
+    <div class="state" id="state"></div>
+    <div class="err" id="err"></div>
+    <div class="controls">
+      <button class="ib" data-action="prev" title="Anterior"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
+      <button class="ib big" id="bPlay" title="Play/pausa"><svg viewBox="0 0 24 24" id="playIcon"><path d="M8 5v14l11-7z"/></svg></button>
+      <button class="ib" data-action="next" title="Siguiente"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
+      <label class="vol"><span data-i18n="volume">Volumen</span><input type="range" id="volume" min="0" max="200" step="5"></label>
+    </div>
+  </div>
+</section>
 
-<section class="card"><h2 data-t="howTitle"></h2><div class="help" style="margin-top:12px"><div><b data-t="how1t"></b><span data-t="how1"></span></div><div><b data-t="how2t"></b><span data-t="how2"></span></div><div><b data-t="how3t"></b><span data-t="how3"></span></div></div></section>
-</div><div class="toast" id="toast"></div>
+<section class="card hidden" id="login">
+  <h2 data-i18n="connectTitle">Conecta tu Spotify</h2>
+  <p class="sub" data-i18n="connectSub">Se abre el navegador de la consola para que entres en Spotify. La sesión se queda en la PS5 y se renueva sola.</p>
+  <button class="primary" id="loginBtn" data-i18n="connect">Conectar con Spotify</button>
+  <p class="note hidden" id="loginNote"></p>
+  <details style="margin-top:16px"><summary class="note" data-i18n="pasteSummary">Ya he entrado desde el móvil, tengo la dirección de vuelta</summary>
+    <p class="note" data-i18n="pasteHelp">Pega aquí la dirección a la que te llevó Spotify (empieza por http://127.0.0.1:9201/callback). Solo se usa el código; se comprueba contra esta consola.</p>
+    <input type="url" id="paste" placeholder="http://127.0.0.1:9201/callback?code=…" spellcheck="false">
+    <p style="margin:10px 0 0"><button id="pasteGo" data-i18n="send">Enviar</button></p>
+  </details>
+  <p class="err" id="loginErr"></p>
+</section>
+
+<div class="tabs" id="tabs"><button data-tab="pl" class="sel" data-i18n="tabPl">Mis playlists</button><button data-tab="find" data-i18n="tabFind">Buscar</button><button data-tab="phone" data-i18n="tabPhone">Mi móvil</button></div>
+
+<section class="card" id="pl"><div class="grid" id="playlists"></div><p class="note" id="plState"></p></section>
+
+<section class="card hidden" id="find">
+  <input type="search" id="q" placeholder="Canción o artista" autocomplete="off">
+  <p class="note" id="findState" style="margin:8px 0 0"></p>
+  <ul class="songs" id="songs"></ul>
+</section>
+
+<section class="card hidden" id="phone">
+  <h2 data-i18n="phoneTitle">El móvil pone el audio</h2>
+  <p class="sub" data-i18n="phoneSub">Spotify ya no entrega las claves de audio a clientes no oficiales, así que la consola no puede descargar las canciones. Tu móvil las reproduce y manda el sonido por Wi-Fi: la radio del juego suena igual, y L2/R2 cambian de canción.</p>
+  <dl class="kv">
+    <dt data-i18n="castState">Conexión</dt><dd id="castState">—</dd>
+    <dt data-i18n="castPeer">Móvil</dt><dd id="castPeer">—</dd>
+    <dt data-i18n="castFormat">Formato</dt><dd id="castFormat">—</dd>
+    <dt data-i18n="castFrames">Audio recibido</dt><dd id="castFrames">—</dd>
+    <dt data-i18n="castDrop">Descartado</dt><dd id="castDrop">—</dd>
+    <dt>Puerto</dt><dd class="mono">9100/tcp</dd>
+  </dl>
+  <div class="steps" style="margin-top:16px">
+    <div class="step"><i class="n">1</i><div data-i18n="phone1">Abre Spotify en el móvil, pon una canción y dale al play.</div></div>
+    <div class="step"><i class="n">2</i><div data-i18n="phone2">Con «ps5-cast-sender» abierto (o tu emisor PCM), el audio llega a la consola.</div></div>
+    <div class="step"><i class="n">3</i><div data-i18n="phone3">En el juego, coge un coche y elige la última emisora de la rueda.</div></div>
+  </div>
+  <p class="note" data-i18n="phoneNote">Las playlists y la búsqueda de esta página mandan el «play» a tu Spotify: si el móvil no tiene Spotify abierto, nada suena.</p>
+</section>
+</div>
+<div id="toast"></div>
 <script>
-const T={es:{tagline:'YouTube Music en la radio de Miami Simulator',nowPlaying:'Sonando ahora',nothing:'Nada sonando',pick:'Elige una playlist abajo',connected:'Radio conectada',waiting:'Esperando Miami Simulator',offline:'Sin conexión con la PS5',
-choose:'¿Qué quieres escuchar?',chooseSub:'Elige una playlist: su nombre será el de la emisora en la rueda.',tabMine:'Mis playlists',tabLink:'Pegar enlace',tabFind:'Buscar',findSub:'Busca una canción o un artista y tócala: suena ahora y luego la radio sigue con tu playlist.',find:'Buscar',findPh:'Canción o artista…',searching:'Buscando…',noResults:'Sin resultados',nowOn:'Sonando ahora en la radio',
-signInWhy:'Conecta tu cuenta de YouTube para ver tus playlists, también las privadas y «Música que me gusta».',signIn:'Conectar con YouTube',
-step1:'En el móvil o el ordenador abre',step2:'Escribe este código:',step3:'Elige tu cuenta y acepta. Esta página se actualiza sola.',copy:'Copiar',copied:'Copiado',cancel:'Cancelar',
-refresh:'Actualizar',signOut:'Cerrar sesión',confirmOut:'¿Cerrar la sesión de YouTube en la consola?',loadingPl:'Cargando tus playlists…',noPl:'No se pudieron leer tus playlists',emptyPl:'No hay playlists en tu cuenta',playing:'Sonando',
-linkSub:'Pega el enlace de una playlist o canción de YouTube o YouTube Music (pública u oculta).',play:'Reproducir',queue:'Cola',songs:'canciones',
-howTitle:'Cómo escucharla',how1t:'1 · En un vehículo o con audífonos',how1:'Abre la rueda de radio: la emisora es la última, con el icono de YT Music.',how2t:'2 · Cambia de canción',how2:'Con la rueda abierta, L2 / R2, o desde esta página.',how3t:'3 · Todo desde aquí',how3:'La PS5 descarga y reproduce el audio; esta página solo la controla.'},
-en:{tagline:'YouTube Music on the Miami Simulator radio',nowPlaying:'Now playing',nothing:'Nothing playing',pick:'Pick a playlist below',connected:'Radio connected',waiting:'Waiting for Miami Simulator',offline:'No connection to the PS5',
-choose:'What do you want to hear?',chooseSub:'Pick a playlist: its name becomes the station name on the wheel.',tabMine:'My playlists',tabLink:'Paste a link',tabFind:'Search',findSub:'Search for a song or an artist and tap it: it plays now, then the radio goes on with your playlist.',find:'Search',findPh:'Song or artist…',searching:'Searching…',noResults:'No results',nowOn:'Now playing on the radio',
-signInWhy:'Connect your YouTube account to see your playlists, private ones and “Liked music” too.',signIn:'Connect with YouTube',
-step1:'On your phone or computer open',step2:'Enter this code:',step3:'Pick your account and allow. This page updates by itself.',copy:'Copy',copied:'Copied',cancel:'Cancel',
-refresh:'Refresh',signOut:'Sign out',confirmOut:'Sign out of YouTube on the console?',loadingPl:'Loading your playlists…',noPl:'Could not read your playlists',emptyPl:'No playlists in your account',playing:'Playing',
-linkSub:'Paste a link to a YouTube or YouTube Music playlist or song (public or unlisted).',play:'Play',queue:'Queue',songs:'songs',
-howTitle:'How to listen',how1t:'1 · In a vehicle or with headphones',how1:'Open the radio wheel: the station is the last one, with the YT Music icon.',how2t:'2 · Change songs',how2:'With the wheel open, L2 / R2, or from this page.',how3t:'3 · Everything from here',how3:'The PS5 downloads and plays the audio; this page only controls it.'}};
-let LANG=(navigator.language||'').startsWith('es')?'es':'en';const t=k=>T[LANG][k]||k;
+const T={
+es:{now:"Ahora en la radio",volume:"Volumen",connectTitle:"Conecta tu Spotify",connectSub:"Se abre el navegador de la consola para que entres en Spotify. La sesión se queda en la PS5 y se renueva sola.",connect:"Conectar con Spotify",pasteSummary:"Ya he entrado desde el móvil, tengo la dirección de vuelta",pasteHelp:"Pega aquí la dirección a la que te llevó Spotify (empieza por http://127.0.0.1:9201/callback). Solo se usa el código; se comprueba contra esta consola.",send:"Enviar",tabPl:"Mis playlists",tabFind:"Buscar",tabPhone:"Mi móvil",setupTitle:"Primero, una app de Spotify",setupSub:"Cada instalación usa su propia app gratuita de Spotify (la consola no puede guardar un secreto compartido). Se tarda un minuto y solo hay que hacerlo una vez.",setup1:"Entra en developer.spotify.com/dashboard y crea una app. Nombre libre, tipo «Web».",setup2:"En Redirect URIs añade exactamente:",setup3:"Marca Web API, guarda, y copia el Client ID aquí.",save:"Guardar",phoneTitle:"El móvil pone el audio",phoneSub:"Spotify ya no entrega las claves de audio a clientes no oficiales, así que la consola no puede descargar las canciones. Tu móvil las reproduce y manda el sonido por Wi-Fi: la radio del juego suena igual, y L2/R2 cambian de canción.",castState:"Conexión",castPeer:"Móvil",castFormat:"Formato",castFrames:"Audio recibido",castDrop:"Descartado",phone1:"Abre Spotify en el móvil, pon una canción y dale al play.",phone2:"Con «ps5-cast-sender» abierto (o tu emisor PCM), el audio llega a la consola.",phone3:"En el juego, coge un coche y elige la última emisora de la rueda.",phoneNote:"Las playlists y la búsqueda de esta página mandan el «play» a tu Spotify: si el móvil no tiene Spotify abierto, nada suena.",signedOut:"Sin cuenta",signedIn:"Conectado",waiting:"Esperando",paused:"En pausa",playing:"Reproduciendo",noPl:"No se pudieron cargar las playlists.",loading:"Cargando…",noResults:"Nada encontrado.",browser:"Se ha abierto el navegador en la consola. Si no lo ves, abre esta dirección:",copied:"Copiado",nowOn:"Suena",confirmOut:"¿Desconectar Spotify de esta consola?",off:"Desconectar",phoneReady:"Móvil conectado",phoneOff:"Sin móvil",frames:"{n} s de audio",premium:"Premium",free:"Cuenta gratuita (solo escuchar)",openPhone:"Abre Spotify en el móvil y dale al play para que suene en el juego."},
+en:{now:"Now on the radio",volume:"Volume",connectTitle:"Connect your Spotify",connectSub:"The console browser opens so you can sign in. The session stays on the PS5 and renews itself.",connect:"Connect with Spotify",pasteSummary:"I signed in on my phone and have the return address",pasteHelp:"Paste the address Spotify sent you to (it starts with http://127.0.0.1:9201/callback). Only the code is used, checked against this console.",send:"Send",tabPl:"My playlists",tabFind:"Search",tabPhone:"My phone",setupTitle:"First, a Spotify app",setupSub:"Every install uses its own free Spotify app (the console cannot keep a shared secret). It takes a minute, once.",setup1:"Open developer.spotify.com/dashboard and create an app. Any name, type Web.",setup2:"Under Redirect URIs add exactly:",setup3:"Tick Web API, save, and paste the Client ID here.",save:"Save",phoneTitle:"Your phone provides the audio",phoneSub:"Spotify no longer gives audio keys to third-party clients, so the console cannot fetch the songs. Your phone plays them and streams the sound over Wi-Fi: the in-game radio sounds the same, and L2/R2 change songs.",castState:"Link",castPeer:"Phone",castFormat:"Format",castFrames:"Audio received",castDrop:"Dropped",phone1:"Open Spotify on your phone, pick a song and press play.",phone2:"With ps5-cast-sender running (or your own PCM sender) the audio reaches the console.",phone3:"In the game, get in a car and pick the last station on the wheel.",phoneNote:"The playlists and search here tell your Spotify to play: if Spotify is not open on the phone, nothing sounds.",signedOut:"No account",signedIn:"Connected",waiting:"Waiting",paused:"Paused",playing:"Playing",noPl:"Could not load the playlists.",loading:"Loading…",noResults:"Nothing found.",browser:"The console browser has opened. If you do not see it, open this address:",copied:"Copied",nowOn:"Playing",confirmOut:"Disconnect Spotify from this console?",off:"Disconnect",phoneReady:"Phone connected",phoneOff:"No phone",frames:"{n} s of audio",premium:"Premium",free:"Free account (listening only)",openPhone:"Open Spotify on your phone and press play so it sounds in the game."}};
+let LANG='en',S=null,loadedPl=false,tab='pl',findN=0;
 const $=id=>document.getElementById(id);
-function applyLang(){document.documentElement.lang=LANG;document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));$('q').placeholder=t('findPh');}
-let toastT;function toast(m){let e=$('toast');e.textContent=m;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),4000);}
-async function post(path,data){let r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-VI-YTM':'1'},body:JSON.stringify(data||{})});if(!r.ok)throw Error(await r.text());}
-const fail=e=>toast(e.message);
-const thumb=id=>id?'https://i.ytimg.com/vi/'+encodeURIComponent(id)+'/mqdefault.jpg':'';
-function tab(n){['Mine','Find','Link'].forEach(k=>{$('tab'+k).classList.toggle('sel',k===n);$('pane'+k).classList.toggle('hidden',k!==n);});if(n==='Find')$('q').focus();}
-$('tabMine').onclick=()=>tab('Mine');$('tabFind').onclick=()=>tab('Find');$('tabLink').onclick=()=>tab('Link');
-const GO='<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';let findN=0;
-$('findForm').onsubmit=async e=>{e.preventDefault();let q=$('q').value.trim();if(!q)return;let n=++findN,box=$('results');$('findState').textContent=t('searching');$('findBtn').disabled=true;
- try{let r=await(await fetch('/api/search?q='+encodeURIComponent(q),{cache:'no-store'})).json();if(n!==findN)return;box.replaceChildren();$('findState').textContent=r.songs.length?'':(r.error||t('noResults'));
-  r.songs.forEach(x=>{let li=document.createElement('li');let img=document.createElement('img');img.loading='lazy';img.referrerPolicy='no-referrer';img.src=thumb(x.id);let d=document.createElement('div');d.className='t';let b=document.createElement('b');b.textContent=x.title;let sp=document.createElement('span');sp.textContent=x.artist;d.append(b,sp);let g=document.createElement('i');g.className='go';g.innerHTML=GO;li.append(img,d,g);
-   li.onclick=()=>post('/api/playnow',{id:x.id,title:x.title,artist:x.artist}).then(()=>toast(t('nowOn')+': '+x.title)).catch(fail);box.appendChild(li);});}
- catch(err){if(n===findN)$('findState').textContent=t('noResults');}finally{if(n===findN)$('findBtn').disabled=false;}};
-$('load').onclick=()=>{let u=$('url').value.trim();if(u)post('/api/load',{url:u}).catch(fail);};
+const t=k=>(T[LANG]&&T[LANG][k])||T.en[k]||k;
+function toast(m){let e=$('toast');e.textContent=m;e.classList.add('on');clearTimeout(window._to);window._to=setTimeout(()=>e.classList.remove('on'),2200);}
+async function post(path,obj){let r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-VI-SPR':'1'},cache:'no-store',body:JSON.stringify(obj||{})});let j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error(j.error||('HTTP '+r.status));return j;}
+function fail(e){toast(e.message||String(e));}
+function fmtFrames(n){return t('frames').replace('{n}',(n/48000).toFixed(1));}
+function applyLang(){
+ document.documentElement.lang=LANG;
+ document.querySelectorAll('[data-i18n]').forEach(e=>{const k=e.dataset.i18n;if(t(k))e.textContent=t(k);});
+ $('sub').textContent=LANG==='es'?'Spotify en la radio del juego':'Spotify in the game radio';
+}
+$('saveClient').onclick=()=>post('/api/client_id',{client_id:$('clientId').value.trim()}).then(()=>{$('setup').classList.add('hidden');toast('OK');}).catch(e=>$('setupErr').textContent=e.message);
+$('loginBtn').onclick=()=>post('/api/account/login').then(j=>{
+  let n=$('loginNote');n.classList.remove('hidden');
+  n.innerHTML=t('browser')+'<br><a class="mono" href="'+j.url+'" target="_blank" rel="noreferrer">'+j.url+'</a>';
+}).catch(e=>$('loginErr').textContent=e.message);
+$('pasteGo').onclick=()=>post('/api/account/token',{query:$('paste').value.trim()}).then(()=>{toast('OK');$('loginErr').textContent='';}).catch(e=>$('loginErr').textContent=e.message);
 document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>post('/api/action',{action:b.dataset.action}).catch(fail));
-let playing=false;$('bPlay').onclick=()=>post('/api/action',{action:playing?'pause':'resume'}).catch(fail);
-$('volume').oninput=e=>$('volumeText').textContent=e.target.value+'%';
+$('bPlay').onclick=()=>post('/api/action',{action:(S&&!S.paused)?'pause':'resume'}).catch(fail);
 $('volume').onchange=e=>post('/api/action',{action:'volume',value:+e.target.value}).catch(fail);
-$('login').onclick=()=>post('/api/account/login').catch(fail);
-$('copy').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText($('code').textContent).then(()=>{$('copy').textContent=t('copied');setTimeout(()=>$('copy').textContent=t('copy'),1500);});};
-$('cancel').onclick=$('logout').onclick=e=>{if(e.currentTarget.id==='logout'&&!confirm(t('confirmOut')))return;post('/api/account/logout').then(()=>{$('playlists').replaceChildren();loaded=false;}).catch(fail);};
-let loaded=false,current='';
-async function playlists(){let box=$('playlists');box.textContent=t('loadingPl');try{let r=await(await fetch('/api/account/playlists',{cache:'no-store'})).json();box.replaceChildren();if(r.error)$('accError').textContent=r.error;
- if(!r.playlists.length)box.textContent=t('emptyPl');
- r.playlists.forEach(p=>{let d=document.createElement('div');d.className='tile';d.dataset.id=p.id;let img=document.createElement('img');img.loading='lazy';img.referrerPolicy='no-referrer';if(p.thumb)img.src=p.thumb;let b=document.createElement('b');b.textContent=p.title;let s=document.createElement('span');s.textContent=p.subtitle;let g=document.createElement('i');g.className='badge hidden';g.textContent=t('playing');d.append(img,g,b,s);
-  d.onclick=()=>post('/api/load',{url:'https://music.youtube.com/playlist?list='+encodeURIComponent(p.id),name:p.title}).catch(fail);box.appendChild(d);});mark();loaded=true;}catch(e){box.textContent=t('noPl');}}
-$('refresh').onclick=playlists;
-function mark(){document.querySelectorAll('.tile').forEach(d=>{let on=current.includes('list='+d.dataset.id);d.classList.toggle('active',on);d.querySelector('.badge').classList.toggle('hidden',!on);});}
-const PLAY='<path d="M8 5v14l11-7z"/>',PAUSE='<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>';
-let queueKey='',lastLang='',coverId='';
-async function update(){try{let s=await(await fetch('/api/status',{cache:'no-store'})).json();
- if(s.lang&&s.lang!==lastLang){lastLang=LANG=s.lang;applyLang();queueKey='';if(loaded)playlists();}document.body.classList.add('ready');
- $('station').textContent=s.name||'YT Music';document.title=(s.name||'YT Music')+' · Miami YTRadio';
- let cur=s.queue[s.index];let has=!!(cur&&s.title);
- $('title').textContent=has?s.title:t('nothing');$('artist').textContent=has?(cur.artist||''):t('pick');
- let id=has?cur.id:'';if(id!==coverId){coverId=id;let u=thumb(id);$('cover').style.backgroundImage=u?'url("'+u+'")':'';$('bgart').style.backgroundImage=u?'url("'+u+'")':'';}
- $('state').textContent=s.state;$('error').textContent=s.error;
- playing=!s.paused&&!s.stopped&&s.queue.length>0;$('playIcon').innerHTML=playing?PAUSE:PLAY;
- $('pill').classList.toggle('on',!!s.game_ready);$('gameTxt').textContent=s.game_ready?t('connected'):t('waiting');
- current=s.url||'';mark();
- let a=s.account;$('accState').textContent=a.signed_in||a.code?'':a.state;$('accError').textContent=a.error;let flow=!a.signed_in&&!!a.code;
- $('out').classList.toggle('hidden',a.signed_in||flow);$('flow').classList.toggle('hidden',!flow);$('in').classList.toggle('hidden',!a.signed_in);
- if(flow){$('code').textContent=a.code;$('codeurl').textContent=a.url.replace(/^https?:\/\//,'');$('codeurl').href=a.url;}
- if(a.signed_in&&!loaded){loaded=true;playlists();}if(!a.signed_in)loaded=false;
- let vol=$('volume');if(document.activeElement!==vol){vol.value=s.volume;$('volumeText').textContent=s.volume+'%';}
- $('qCount').textContent=s.queue.length?s.queue.length+' '+t('songs'):'';
- let key=JSON.stringify([s.queue.length,s.queue[0]&&s.queue[0].id,s.index,LANG]);if(key!==queueKey){queueKey=key;let list=$('list');list.replaceChildren();s.queue.forEach((q,i)=>{let li=document.createElement('li');li.className=i===s.index?'cur':'';let img=document.createElement('img');img.loading='lazy';img.referrerPolicy='no-referrer';img.src=thumb(q.id);let d=document.createElement('div');d.className='t';let b=document.createElement('b');b.textContent=q.title;let sp=document.createElement('span');sp.textContent=q.artist||'';d.append(b,sp);li.append(img,d);li.onclick=()=>post('/api/action',{action:'play',value:i}).catch(fail);list.appendChild(li);});
-  let c=list.querySelector('.cur');if(c&&$('queueBox').open)c.scrollIntoView({block:'nearest'});}
-}catch(e){document.body.classList.add('ready');$('pill').classList.remove('on');$('gameTxt').textContent=t('offline');}setTimeout(update,1500);}
-applyLang();update();setTimeout(()=>document.body.classList.add('ready'),1200);
-</script></html>)HTML";
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('sel',x===b));['pl','find','phone'].forEach(id=>$(id).classList.toggle('hidden',id!==tab));if(tab==='pl'&&!loadedPl)playlists();if(tab==='find')$('q').focus();});
+async function playlists(){
+ let box=$('playlists');box.innerHTML='';$('plState').textContent=t('loading');
+ try{let r=await(await fetch('/api/account/playlists',{cache:'no-store'})).json();
+  $('plState').textContent=r.error||'';
+  (r.playlists||[]).forEach(p=>{
+   let b=document.createElement('button');b.className='pl';
+   let img=document.createElement(p.image?'img':'div');img.className=p.image?'':'ph';
+   if(p.image){img.loading='lazy';img.src=p.image;}else img.textContent='♪';
+   let n=document.createElement('b');n.textContent=p.title;
+   let s=document.createElement('span');s.textContent=(p.owner?p.owner+' · ':'')+(p.tracks||0);
+   b.append(img,n,s);
+   b.onclick=()=>post('/api/load',{uri:'spotify:playlist:'+p.id,name:p.title}).then(()=>toast(t('nowOn')+': '+p.title)).catch(fail);
+   box.appendChild(b);});
+  loadedPl=true;}catch(e){$('plState').textContent=t('noPl');}
+}
+let findTimer;
+$('q').oninput=e=>{clearTimeout(findTimer);let q=e.target.value.trim();findTimer=setTimeout(()=>find(q),300);};
+async function find(q){let n=++findN;let box=$('songs');box.innerHTML='';$('findState').textContent='';
+ if(!q)return;
+ try{let r=await(await fetch('/api/search?q='+encodeURIComponent(q),{cache:'no-store'})).json();if(n!==findN)return;
+  $('findState').textContent=(r.songs&&r.songs.length)?'':(r.error||t('noResults'));
+  (r.songs||[]).forEach(x=>{let li=document.createElement('li');let img=document.createElement('img');img.src=x.image||'/logo.png';img.alt='';
+   let d=document.createElement('div');d.className='t';let b=document.createElement('b');b.textContent=x.title;let sp=document.createElement('span');sp.textContent=x.artist;
+   d.append(b,sp);li.append(img,d);
+   li.onclick=()=>post('/api/playnow',{uri:x.uri}).then(()=>toast(t('nowOn')+': '+x.title)).catch(fail);
+   box.appendChild(li);});}catch(e){$('findState').textContent=e.message;}}
+function setCover(url){let c=$('cover');if(url){c.style.backgroundImage='url("'+url+'")';c.textContent='';$('art').style.backgroundImage='url("'+url+'")';}else{c.style.backgroundImage='';c.textContent='♪';$('art').style.backgroundImage='';}}
+async function update(){
+ try{let s=await(await fetch('/api/status',{cache:'no-store'})).json();S=s;
+  if(s.lang&&s.lang!==LANG){LANG=s.lang;applyLang();}
+  let a=s.account||{},c=s.casting||{};
+  $('setup').classList.toggle('hidden',!!a.configured);
+  $('login').classList.toggle('hidden',!a.configured||!!a.signed_in);
+  let pill=$('pill'),pt=$('pillText');
+  if(a.signed_in){pill.classList.add('on');pt.textContent=a.user||t('signedIn');}else{pill.classList.remove('on');pt.textContent=t('signedOut');}
+  $('title').textContent=s.title||(a.signed_in?(c.connected?t('phoneReady'):'—'):'—');
+  $('artist').textContent=s.artist||'';
+  $('state').textContent=s.state||'';
+  $('err').textContent=s.error||a.error||'';
+  setCover(s.cover||'');
+  $('playIcon').innerHTML=s.paused?'<path d="M8 5v14l11-7z"/>':'<path d="M7 5h4v14H7zm6 0h4v14h-4z"/>';
+  $('volume').value=s.volume;
+  $('castState').textContent=c.connected?t('phoneReady'):t('phoneOff');
+  $('castState').style.color=c.connected?'var(--ok)':'var(--warn)';
+  $('castPeer').textContent=c.peer||'—';
+  $('castFormat').textContent=c.rate?(c.rate+' Hz · '+(c.channels||2)+' ch'):'—';
+  $('castFrames').textContent=c.frames?fmtFrames(c.frames):'—';
+  $('castDrop').textContent=c.dropped?String(c.dropped):'0';
+  if(a.signed_in&&tab==='pl'&&!loadedPl&&!a.error)playlists();
+ }catch(e){}
+}
+document.body.classList.add('ready');
+update();setInterval(update,2000);
+</script>
+)HTML";

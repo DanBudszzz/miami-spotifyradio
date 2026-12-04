@@ -8,3 +8,4 @@ build/
 *cookies*
 *browser.json*
 .claude/
+src/ca_bundle.h

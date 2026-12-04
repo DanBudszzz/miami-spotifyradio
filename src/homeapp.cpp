@@ -6,7 +6,7 @@
 #include "homeapp.h"
 #include "app_icon.h"
 #include "lang.h"
-#include "yt/log.hpp"
+#include "log.hpp"
 #include "../vendor/qrcodegen/qrcodegen.h"
 #include <cstdio>
 #include <cstring>
@@ -18,7 +18,7 @@ int sceAppInstUtilInitialize(void);
 int sceAppInstUtilAppInstallTitleDir(const char *title_id, const char *dir, void *unused);
 }
 
-static const char *APP_ID = "VYTM00001";
+static const char *APP_ID = "VSPR00001";
 
 static bool same_file(const char *path, const void *data, size_t n) {
     FILE *f = fopen(path, "rb"); if (!f) return false;
@@ -38,20 +38,20 @@ void home_app_install(int port) {
     std::string dir = std::string("/user/app/") + APP_ID, sys = dir + "/sce_sys";
     std::string param = std::string("{\"applicationCategoryType\":65536,\"titleId\":\"") + APP_ID +
         "\",\"deeplinkUri\":\"http://127.0.0.1:" + std::to_string(port) + "/app\",\"localizedParameters\":{\"defaultLanguage\":\"en-US\","
-        "\"en-US\":{\"titleName\":\"Miami YTRadio\"},\"es-ES\":{\"titleName\":\"Miami YTRadio\"},\"es-419\":{\"titleName\":\"Miami YTRadio\"}}}";
+        "\"en-US\":{\"titleName\":\"Miami SpotifyRadio\"},\"es-ES\":{\"titleName\":\"Miami SpotifyRadio\"},\"es-419\":{\"titleName\":\"Miami SpotifyRadio\"}}}";
     std::string pj = sys + "/param.json", ic = sys + "/icon0.png";
     bool fresh = same_file(pj.c_str(), param.data(), param.size()) && same_file(ic.c_str(), APP_ICON_PNG, sizeof APP_ICON_PNG);
     struct stat st;
-    if (fresh && !stat("/data/vi-ytm/app-registered", &st)) return;          // in place and registered by an earlier run
+    if (fresh && !stat("/data/vi-spr/app-registered", &st)) return;          // in place and registered by an earlier run
     mkdir(dir.c_str(), 0755); mkdir(sys.c_str(), 0755);
     if (!write_file(pj.c_str(), param.data(), param.size()) || !write_file(ic.c_str(), APP_ICON_PNG, sizeof APP_ICON_PNG)) {
-        yt::log::line("home app: could not write %s", sys.c_str()); return;
+        log_line("home app: could not write %s", sys.c_str()); return;
     }
     int e = sceAppInstUtilInitialize();
-    if (e) { yt::log::line("home app: sceAppInstUtilInitialize %x", (unsigned)e); return; }
+    if (e) { log_line("home app: sceAppInstUtilInitialize %x", (unsigned)e); return; }
     e = sceAppInstUtilAppInstallTitleDir(APP_ID, "/user/app/", nullptr);
-    yt::log::line("home app: %s registered (sceAppInstUtilAppInstallTitleDir %x)", APP_ID, (unsigned)e);
-    if (!e) { FILE *f = fopen("/data/vi-ytm/app-registered", "w"); if (f) fclose(f); }
+    log_line("home app: %s registered (sceAppInstUtilAppInstallTitleDir %x)", APP_ID, (unsigned)e);
+    if (!e) { FILE *f = fopen("/data/vi-spr/app-registered", "w"); if (f) fclose(f); }
 }
 
 std::string app_icon_png() { return std::string((const char *)APP_ICON_PNG, sizeof APP_ICON_PNG); }
@@ -71,7 +71,7 @@ std::string qr_svg(const std::string &text) {
 std::string app_page(const std::string &ip, int port) {
     std::string url = ip.empty() ? std::string(L("http://IP-de-la-PS5:", "http://PS5-IP:")) + std::to_string(port) : "http://" + ip + ":" + std::to_string(port);
     std::string svg = ip.empty() ? "" : qr_svg(url + "/");
-    std::string h = std::string("<!doctype html><html lang=\"") + L("es", "en") + "\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Miami YTRadio</title><style>"
+    std::string h = std::string("<!doctype html><html lang=\"") + L("es", "en") + "\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Miami SpotifyRadio</title><style>"
         "*{box-sizing:border-box}html{background:#9a7fd6}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;color:#fff4f8;font:22px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}"
         "body:before{content:'';position:fixed;inset:0;z-index:-2;background:#b58ad8 url(/bg.jpg) center bottom/cover no-repeat}"
         "body:after{content:'';position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(59,20,107,.3),rgba(59,20,107,.06) 45%,rgba(59,20,107,.14))}"
@@ -84,7 +84,7 @@ std::string app_page(const std::string &ip, int port) {
         ".note{color:#e0bfd6;font-size:18px;margin-top:26px}a.btn{display:inline-block;margin-top:26px;padding:16px 28px;border-radius:14px;background:rgba(255,255,255,.1);border:1px solid rgba(255,190,220,.25);color:#fff4f8;text-decoration:none;font-size:20px}a.btn:focus,a.btn:hover{background:linear-gradient(135deg,#C9349B,#F36A78 55%,#FF9B55);border-color:transparent}"
         "</style><div class=\"box\">";
     if (!svg.empty()) h += "<div class=\"qr\">" + svg + "</div>";
-    h += std::string("<div><div class=\"logo\"><img src=\"/logo.png\" alt=\"\"><div><h1>") + "Miami YTRadio" + "</h1></div></div><p class=\"sub\">" +
+    h += std::string("<div><div class=\"logo\"><img src=\"/logo.png\" alt=\"\"><div><h1>") + "Miami SpotifyRadio" + "</h1></div></div><p class=\"sub\">" +
          L("Configura la emisora de Miami Simulator desde tu móvil o tu ordenador.", "Set up the Miami Simulator station from your phone or computer.") + "</p>";
     if (!svg.empty()) h += std::string("<div class=\"step\"><i class=\"n\">1</i><div>") + L("Escanea el código QR con la cámara del móvil.", "Scan the QR code with your phone's camera.") + "</div></div>";
     h += std::string("<div class=\"step\"><i class=\"n\">") + (svg.empty() ? "1" : "2") + "</i><div>" +

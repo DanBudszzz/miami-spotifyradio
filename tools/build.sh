@@ -1,21 +1,55 @@
 #!/bin/bash
+# Builds build/miami-spotifyradio.elf.
+#
+#   bash tools/deps.sh        # once: mbedTLS + CA roots into .deps/
+#   PS5_PAYLOAD_SDK=/path/to/sdk bash tools/build.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
-: "${PS5_PAYLOAD_SDK:?Set PS5_PAYLOAD_SDK}"
-: "${RADIO_PORTS:?Set RADIO_PORTS}"
-: "${FFMPEG_MIN:?Set FFMPEG_MIN (audio-only FFmpeg, see tools/build-ffmpeg.sh)}"
-export PATH=/opt/homebrew/opt/llvm/bin:/opt/homebrew/opt/lld/bin:/opt/homebrew/bin:$PATH
-export LLVM_CONFIG=/opt/homebrew/opt/llvm/bin/llvm-config
-mkdir -p build
+: "${PS5_PAYLOAD_SDK:?Set PS5_PAYLOAD_SDK (https://github.com/ps5-payload-dev/sdk)}"
+deps=.deps
+mb=$deps/src/mbedtls-3.6.4
+[[ -f $mb/include/mbedtls/ssl.h ]] || { echo "run tools/deps.sh first" >&2; exit 1; }
+[[ -f src/ca_bundle.h ]] || python3 tools/make_ca.py "$deps"/cacert-*.pem src/ca_bundle.h
+
 cc="$PS5_PAYLOAD_SDK/bin/prospero-clang"
 cxx="$PS5_PAYLOAD_SDK/bin/prospero-clang++"
-"$cc" -O2 -I"$RADIO_PORTS/include" -I src -c src/console_curl.c -o build/curl_compat.o
-"$cc" -O2 -I vendor/yt -c vendor/yt/third_party/yyjson/yyjson.c -o build/yyjson.o
-"$cc" -O2 -I src -c src/lang.c -o build/lang.o
-"$cc" -O2 -c vendor/qrcodegen/qrcodegen.c -o build/qrcodegen.o
-"$cc" -O2 -I vendor/vipatch -I src -c src/radio_game.c -o build/radio_game.o
-"$cxx" -std=c++20 -O2 -ffunction-sections -fdata-sections -I"$FFMPEG_MIN/include" -I vendor/yt -I"$RADIO_PORTS/include" -I src \
- src/main.cpp src/homeapp.cpp src/account.cpp src/source.cpp src/decode.cpp src/http_curl.cpp vendor/yt/yt/{types,http,innertube,decipher,log,auth}.cpp \
- build/curl_compat.o build/yyjson.o build/radio_game.o build/lang.o build/qrcodegen.o -L"$FFMPEG_MIN/lib" -L"$RADIO_PORTS/lib" \
- -Wl,--start-group -lavformat -lavcodec -lswresample -lavutil -lcurl -lpsl -lssl -lcrypto -lzstd -lz -liconv -Wl,--end-group -lSceIpmi -lSceAppInstUtil -lSceUserService -lSceSystemService -Wl,--wrap=fcntl \
- -Wl,--gc-sections -Wl,--strip-debug -o build/miami-ytradio.elf
+ar="$PS5_PAYLOAD_SDK/bin/llvm-ar"
+export LLVM_CONFIG="$PS5_PAYLOAD_SDK/bin/prospero-llvm-config"
+
+mkdir -p build/obj
+
+# mbedTLS is the slow part: compile once, reuse while its sources do not change.
+lib=$deps/libmbedtls.a
+if [[ ! -f $lib ]] || [[ -n $(find "$mb/library" -name '*.c' -newer "$lib" | head -1) ]]; then
+    echo "  CC   mbedTLS"
+    rm -rf "$deps/obj-mbedtls"; mkdir -p "$deps/obj-mbedtls"
+    for f in "$mb"/library/*.c; do
+        "$cc" -std=gnu11 -O2 -w -I"$mb/include" -Isrc \
+            '-DMBEDTLS_USER_CONFIG_FILE="platform/mbedtls_config_ps5.h"' -D__unix__ \
+            -c "$f" -o "$deps/obj-mbedtls/$(basename "${f%.c}").o"
+    done
+    rm -f "$lib"; "$ar" rcs "$lib" "$deps"/obj-mbedtls/*.o
+fi
+
+CFLAGS=(-std=gnu11 -O2 -Isrc -Ivendor -Ivendor/vipatch -I"$mb/include" -fstack-protector-strong -D__unix__)
+CXXFLAGS=(-std=c++20 -O2 -Isrc -Ivendor -I"$mb/include" -fstack-protector-strong)
+objs=()
+for f in src/lang.c src/spotify.c src/http.c src/tls.c src/ingest.c src/pcm.c src/pkce.c src/random.c \
+         src/sha256.c src/radio_game.c src/platform/entropy_ps5.c vendor/qrcodegen/qrcodegen.c vendor/yyjson/yyjson.c; do
+    o=build/obj/$(basename "${f%.c}").o
+    echo "  CC   $f"
+    "$cc" "${CFLAGS[@]}" -c "$f" -o "$o"
+    objs+=("$o")
+done
+for f in src/main.cpp src/log.cpp src/homeapp.cpp; do
+    o=build/obj/$(basename "${f%.cpp}").o
+    echo "  CXX  $f"
+    "$cxx" "${CXXFLAGS[@]}" -c "$f" -o "$o"
+    objs+=("$o")
+done
+
+echo "  LD   build/miami-spotifyradio.elf"
+"$cxx" -o build/miami-spotifyradio.elf "${objs[@]}" "$lib" \
+    -lpthread -lSceSystemService -lSceUserService -lSceAppInstUtil -lSceNet -lSceIpmi \
+    -Wl,--gc-sections
+ls -lh build/miami-spotifyradio.elf

@@ -1,6 +1,6 @@
 #pragma once
 #include <string>
-// puts the "Miami YTRadio" tile on the home screen (once; again when its files changed or were removed)
+// puts the "Miami SpotifyRadio" tile on the home screen (once; again when its files changed or were removed)
 void home_app_install(int port);
 // the QR code of text as an SVG document; empty when it does not fit
 std::string qr_svg(const std::string &text);
