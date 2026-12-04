@@ -18,7 +18,7 @@
 ;          vertical FOV is kept (VIctory's _11 = _22 / aspect exactly).
 ;
 ; Rules kept: no data reads from the cave (execute-only page): constants are immediates; the
-; only memory read is Game's own stack frame / bss. No imports are called (x87 fptan/fpatan
+; only memory read is the game's own stack frame / bss. No imports are called (x87 fptan/fpatan
 ; for tan/atan), so no stack alignment is needed. Licence of this file: GPL-3.0 (derived logic).
 
 bits 64

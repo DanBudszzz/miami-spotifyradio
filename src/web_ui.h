@@ -1,6 +1,6 @@
 #pragma once
 // The settings page. Its texts follow the console's language ("lang" in /api/status: es or en).
-static const char WEB_UI[]=R"HTML(<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#3B146B"><title>YT Music radio</title>
+static const char WEB_UI[]=R"HTML(<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#3B146B"><title>Miami YTRadio</title>
 <style>
 :root{--card:rgba(52,16,96,.52);--card2:rgba(40,10,78,.5);--line:rgba(255,190,220,.16);--text:#fff4f8;--mute:#e0bfd6;--acc:#C9349B;--acc2:#FF9B55;--pink:#F36A78;--sun:#FFB458;--ok:#5ef2c0;--warn:#FFB458;--glass:blur(16px) saturate(1.25)}
 *{box-sizing:border-box}html,body{margin:0}html{background:#9a7fd6}
@@ -9,8 +9,7 @@ body:before{content:'';position:fixed;inset:0;z-index:-2;background:#b58ad8 url(
 body:after{content:'';position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(59,20,107,.32) 0%,rgba(59,20,107,.06) 40%,rgba(59,20,107,.12) 100%)}
 .wrap{max-width:880px;margin:0 auto;padding:22px 18px 70px}
 header{display:flex;align-items:center;gap:14px;margin-bottom:18px}
-.logo{width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--pink) 55%,var(--sun));display:grid;place-items:center;flex:none;box-shadow:0 0 0 6px rgba(243,106,120,.18),0 6px 24px rgba(201,52,155,.5)}
-.logo svg{width:20px;height:20px;fill:#fff;margin-left:3px}
+.logo{width:56px;height:56px;border-radius:14px;flex:none;box-shadow:0 0 0 3px rgba(255,255,255,.18),0 6px 24px rgba(201,52,155,.5)}
 header h1{font-size:24px;margin:0;line-height:1.1;font-weight:800;letter-spacing:.02em;text-transform:uppercase;font-stretch:condensed;text-shadow:0 2px 14px rgba(59,20,107,.8)}
 header small{color:var(--mute);font-size:13px;text-shadow:0 1px 6px rgba(26,8,51,.9)}
 .pill{margin-left:auto;display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:13px;color:var(--mute);white-space:nowrap;-webkit-backdrop-filter:var(--glass);backdrop-filter:var(--glass)}
@@ -58,7 +57,7 @@ details summary:after{content:'▾';color:var(--mute);margin-left:auto}details[o
 @media(max-width:620px){body:before{background-position:86% bottom}.now{flex-direction:column;text-align:center}.controls{justify-content:center}.vol{margin:6px auto 0}.cover{width:180px;height:180px}.info{width:100%}.pill span{display:none}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.wrap{padding:14px 12px 50px}.card{padding:16px}}
 </style>
 <div class="wrap">
-<header><div class="logo"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div><div><h1 id="station">YT Music</h1><small data-t="tagline"></small></div><div class="pill" id="pill"><i class="dot"></i><span id="gameTxt"></span></div></header>
+<header><img class="logo" src="/logo.png" alt=""><div><h1 id="station">YT Music</h1><small data-t="tagline"></small></div><div class="pill" id="pill"><i class="dot"></i><span id="gameTxt"></span></div></header>
 
 <section class="card now"><div class="bgart" id="bgart"></div><div class="cover" id="cover"></div><div class="info">
 <div class="eyebrow" data-t="nowPlaying"></div><div class="title" id="title"></div><div class="artist" id="artist"></div><div class="state" id="state"></div><div class="err" id="error"></div>
@@ -96,14 +95,14 @@ signInWhy:'Conecta tu cuenta de YouTube para ver tus playlists, también las pri
 step1:'En el móvil o el ordenador abre',step2:'Escribe este código:',step3:'Elige tu cuenta y acepta. Esta página se actualiza sola.',copy:'Copiar',copied:'Copiado',cancel:'Cancelar',
 refresh:'Actualizar',signOut:'Cerrar sesión',confirmOut:'¿Cerrar la sesión de YouTube en la consola?',loadingPl:'Cargando tus playlists…',noPl:'No se pudieron leer tus playlists',emptyPl:'No hay playlists en tu cuenta',playing:'Sonando',
 linkSub:'Pega el enlace de una playlist o canción de YouTube o YouTube Music (pública u oculta).',play:'Reproducir',queue:'Cola',songs:'canciones',
-howTitle:'Cómo escucharla',how1t:'1 · Sube a un vehículo',how1:'Abre la rueda de radio: la emisora es la última, con el icono de YT Music.',how2t:'2 · Cambia de canción',how2:'Con la rueda abierta, L2 / R2. Conduciendo, L3 + derecha / izquierda.',how3t:'3 · Todo desde aquí',how3:'La PS5 descarga y reproduce el audio; esta página solo la controla.'},
+howTitle:'Cómo escucharla',how1t:'1 · Sube a un vehículo',how1:'Abre la rueda de radio: la emisora es la última, con el icono de YT Music.',how2t:'2 · Cambia de canción',how2:'Con la rueda abierta, L2 / R2, o desde esta página.',how3t:'3 · Todo desde aquí',how3:'La PS5 descarga y reproduce el audio; esta página solo la controla.'},
 en:{tagline:'YouTube Music on the Miami Simulator radio',nowPlaying:'Now playing',nothing:'Nothing playing',pick:'Pick a playlist below',connected:'Radio connected',waiting:'Waiting for Miami Simulator',offline:'No connection to the PS5',
 choose:'What do you want to hear?',chooseSub:'Pick a playlist: its name becomes the station name on the wheel.',tabMine:'My playlists',tabLink:'Paste a link',tabFind:'Search',findSub:'Search for a song or an artist and tap it: it plays now, then the radio goes on with your playlist.',find:'Search',findPh:'Song or artist…',searching:'Searching…',noResults:'No results',nowOn:'Now playing on the radio',
 signInWhy:'Connect your YouTube account to see your playlists, private ones and “Liked music” too.',signIn:'Connect with YouTube',
 step1:'On your phone or computer open',step2:'Enter this code:',step3:'Pick your account and allow. This page updates by itself.',copy:'Copy',copied:'Copied',cancel:'Cancel',
 refresh:'Refresh',signOut:'Sign out',confirmOut:'Sign out of YouTube on the console?',loadingPl:'Loading your playlists…',noPl:'Could not read your playlists',emptyPl:'No playlists in your account',playing:'Playing',
 linkSub:'Paste a link to a YouTube or YouTube Music playlist or song (public or unlisted).',play:'Play',queue:'Queue',songs:'songs',
-howTitle:'How to listen',how1t:'1 · Get in a vehicle',how1:'Open the radio wheel: the station is the last one, with the YT Music icon.',how2t:'2 · Change songs',how2:'With the wheel open, L2 / R2. While driving, L3 + right / left.',how3t:'3 · Everything from here',how3:'The PS5 downloads and plays the audio; this page only controls it.'}};
+howTitle:'How to listen',how1t:'1 · Get in a vehicle',how1:'Open the radio wheel: the station is the last one, with the YT Music icon.',how2t:'2 · Change songs',how2:'With the wheel open, L2 / R2, or from this page.',how3t:'3 · Everything from here',how3:'The PS5 downloads and plays the audio; this page only controls it.'}};
 let LANG=(navigator.language||'').startsWith('es')?'es':'en';const t=k=>T[LANG][k]||k;
 const $=id=>document.getElementById(id);
 function applyLang(){document.documentElement.lang=LANG;document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));$('q').placeholder=t('findPh');}
@@ -138,7 +137,7 @@ const PLAY='<path d="M8 5v14l11-7z"/>',PAUSE='<path d="M6 5h4v14H6zm8 0h4v14h-4z
 let queueKey='',lastLang='',coverId='';
 async function update(){try{let s=await(await fetch('/api/status',{cache:'no-store'})).json();
  if(s.lang&&s.lang!==lastLang){lastLang=LANG=s.lang;applyLang();queueKey='';if(loaded)playlists();}document.body.classList.add('ready');
- $('station').textContent=s.name||'YT Music';document.title=(s.name||'YT Music')+' · radio';
+ $('station').textContent=s.name||'YT Music';document.title=(s.name||'YT Music')+' · Miami YTRadio';
  let cur=s.queue[s.index];let has=!!(cur&&s.title);
  $('title').textContent=has?s.title:t('nothing');$('artist').textContent=has?(cur.artist||''):t('pick');
  let id=has?cur.id:'';if(id!==coverId){coverId=id;let u=thumb(id);$('cover').style.backgroundImage=u?'url("'+u+'")':'';$('bgart').style.backgroundImage=u?'url("'+u+'")':'';}

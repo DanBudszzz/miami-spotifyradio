@@ -1,4 +1,4 @@
-# VI-YTM · Detalles técnicos
+# Miami YTRadio · Detalles técnicos
 
 Notas internas para quien quiera entender, compilar o adaptar el payload. El uso normal está en el
 [README](../README.md).
@@ -58,12 +58,12 @@ Notas internas para quien quiera entender, compilar o adaptar el payload. El uso
   `applicationCategoryType` 65536 y `deeplinkUri` `http://127.0.0.1:9201/app`, más `icon0.png`, registrados con
   `sceAppInstUtilAppInstallTitleDir`.
 
-## Memoria y convivencia con another payload
+## Memoria
 
-another payload reserva `0xE7C5500–0xE7C8000` (datos compartidos de la generación de fotogramas) y la cueva de código
-`0x8F6A000–0x8F6C000`. VI-Patch original usa ambas zonas, así que VI-YTM las mueve:
+Miami YTRadio usa su propio bloque de memoria en el juego (`0xE800000`, 256 KB) y deja libres zonas que otros payloads usan
+(`0xE7C5500–0xE7C8000` y la cueva de código `0x8F6A000–0x8F6C000`). Respecto a VI-Patch se movieron:
 
-| Qué | VI-Patch | VI-YTM |
+| Qué | VI-Patch | Aquí |
 |---|---|---|
 | Estado del cargador del bloque propio | `0xE7C5500` | `0xE7C54E8` |
 | Estado de la radio, texto, etiquetas e icono | `0xE7C6CC0–0xE7C6F60` | `0xE804CC0–0xE804F60` |
@@ -100,7 +100,7 @@ zonas están documentadas en `vendor/vipatch/caves.map`.
 
 ## Herramientas
 
-- `tools/build.sh`: compila `build/vi-ytm.elf`. Necesita `PS5_PAYLOAD_SDK` y `RADIO_PORTS`.
+- `tools/build.sh`: compila `build/miami-ytradio.elf`. Necesita `PS5_PAYLOAD_SDK` y `RADIO_PORTS`.
 - `tools/test-host.sh`: pruebas en el ordenador: decodificación de WAV, AAC y Opus, cancelación, audio no válido y
   validación de enlaces.
 - `tools/namehook.sh`: regenera `src/namehook.h` a partir de `src/namehook.s`.

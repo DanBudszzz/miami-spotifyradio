@@ -84,7 +84,7 @@ static int radio_patches_active(void){
  return 1;
 }
 void *radio_game_run(void *unused){
- (void)unused;g_log=fopen(DIR_ "/payload.log","w");lg("VI-YTM native radio-only adapter; firmware %08x",kernel_get_fw_version());
+ (void)unused;g_log=fopen(DIR_ "/payload.log","w");lg("Miami YTRadio native radio-only adapter; firmware %08x",kernel_get_fw_version());
  for(unsigned i=0;i<sizeof GROUPS/sizeof GROUPS[0];i++)g_on[i]=!strcmp(GROUPS[i].name,"Custom radio");
  for(;;){pid_t pid=find_game();if(pid<=0){usleep(500000);continue;}
   pthread_mutex_lock(&radio_mutex);g_pid=pid;g_base=eboot_base(pid);g_cr3=proc_cr3(pid);g_game=1;radio_attached=0;

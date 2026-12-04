@@ -1,6 +1,6 @@
 # Third-party notices
 
-VI-YTM is licensed under the GNU General Public License v3.0 (see [LICENSE](LICENSE)). It contains or links the
+Miami YTRadio is licensed under the GNU General Public License v3.0 (see [LICENSE](LICENSE)). It contains or links the
 following third-party work. Each keeps its own copyright and licence.
 
 ## Source code included in this repository
@@ -15,7 +15,7 @@ following third-party work. Each keeps its own copyright and licence.
 | [QR Code generator](https://github.com/nayuki/QR-Code-generator) v1.8.0 (C) | `vendor/qrcodegen` | Project Nayuki | MIT |
 
 The FOV cave in `vendor/vipatch/asm` follows the method of
-[Kemerd / VIctory-NVIDIA-RT](https://github.com/Kemerd/VIctory-NVIDIA-RT) (GPL-3), as noted in VI-Patch. VI-YTM does
+[Kemerd / VIctory-NVIDIA-RT](https://github.com/Kemerd/VIctory-NVIDIA-RT) (GPL-3), as noted in VI-Patch. Miami YTRadio does
 not use it.
 
 **Note on VI-Patch:** the upstream repository publishes no licence file. Its code is included here with full credit,

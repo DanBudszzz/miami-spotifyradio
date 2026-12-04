@@ -9,7 +9,7 @@
  * Log: /data/vi-patch/payload.log
  *
  * 60 FPS here does not need 120 Hz forced: the game's own frame-rate setters are set to 60 (RVA 0x3f73e51, 0x40d2be1),
- * plus the frame-time floor fix. Research: HSgod's an FPS unlocker (offsets and how the cap works).
+ * plus the frame-time floor fix. Research: HSgod's PS5 FPS unlocker (offsets and how the cap works).
  * Code writes go through the game's page tables and the kernel direct map (code pages are not writable otherwise).
  *
  * FOV (1.6, group on by default): while the game runs and the FOV view cave is in it (payload group "FOV", or an
@@ -773,7 +773,7 @@ static void mb_tick(void) {
 /* 120 Hz output without PS Patch System: the same method as PS Patch System (illusionyy, Apache-2.0,
    host/shellcode/user_videoout_120hz.cpp): sceVideoOutOpen is hooked, then IsOutputSupported / ConfigureOutput(handle, 15).
    Nothing else changes (like PS Patch System "120 Hz forced"). Freeze-at-launch + GOT slot route: HSgod's research. Late call (the system resets the output during startup,
-   a later call sticks): timing idea from another payload project (GPL-3.0), no code taken. */
+   a later call sticks): timing idea from another PS5 payload (GPL-3.0), no code taken. */
 #define HZ_GOT  0xA3EAA00u          /* GOT slot: sceVideoOutOpen */
 #define HZ_CAVE 0x8F6BE00u
 #define HZ_GOTRB 0xA3EAA28u         /* GOT slot: sceVideoOutRegisterBuffers2 */
@@ -922,7 +922,7 @@ static void hfr_shellcore(void) {
 }
 /* 120 Hz + 60 FPS pacing (issue #111: flicker on a PS5 Pro): with frame lock auto the game shows each frame for
    60 / fps refreshes (0x44A326D, clamp 1..4; two more copies). Our 60 FPS sets fps = 60, so at 120 Hz that is 1 refresh
-   and frames are shown for uneven times. Like HSgod's payload (an FPS unlocker, built-in 120 Hz) the 60 / 61
+   and frames are shown for uneven times. Like HSgod's payload (PS5 FPS unlocker, built-in 120 Hz) the 60 / 61
    constants become 120 / 121 while 120 Hz is on: 120 / 60 = 2 refreshes = even 60 FPS. Only with 60 FPS (40 FPS uses its
    own fixed lock); never when 120 Hz did not come on (60 FPS would become 30). */
 static const struct pline gHZK[] = {
@@ -1519,10 +1519,9 @@ static void rc_pad(void) {
     if (!g_game || g_rc_state != 2 || !g_rc_play) { g_pad_last = 0; return; }
     uint32_t h = 0;
     if (rc_rd(g_base + PAD0_HELD, &h, 4)) return;
-    int nx = (h & 0x2200) == 0x2200, pv = (h & 0x8200) == 0x8200;
-    int was_nx = (g_pad_last & 0x2200) == 0x2200, was_pv = (g_pad_last & 0x8200) == 0x8200;
-    if (nx && !was_nx) { player_cmd("next"); lg("Radio: L3 + Right: next song"); }
-    if (pv && !was_pv) { player_cmd("prev"); lg("Radio: L3 + Left: previous song"); }
+    /* vi-ytm, console 2026-12-04: the driving shortcut L3 + D-pad right / left is gone. The game crashed (CE-108255-1)
+       within 30 s of an L3 + Right skip while driving: the game reacts to L3 and the D-pad itself while our audio is cut
+       and switched. Songs change with L2 / R2 on the open wheel (below) or from the web page. */
     /* R2 0x2 / L2 0x1 (console-measured: held words 0x8002 / 0x8001 with the wheel open).
        Issue #146 (R2 needed 2-3 presses): wheel_on_custom() measures the game clock rate over the time since its last
        call, and it was only called on a press -> the first press averaged over normal-speed gameplay (rate ~1 = "wheel not
@@ -2078,7 +2077,7 @@ static void lv_tick(void) {
       when it opens, so a 50 ms poll gave ours on some opens and The Vault's on others. */
 #include "ri_icon.h"
 #include "ri_iconhook.h"
-#define RI_ICONHOOK 0x8F69800u     /* vi-ytm: was 0x8F6AE70, inside another payload's text cave 0x8F6A000..0x8F6C000 */ //     /* stays in the eboot cave: moved to the own block, the game closed when the wheel was scrolled (console 2026-12-02); it starts a game thread (icon_worker) */
+#define RI_ICONHOOK 0x8F69800u     /* vi-ytm: was 0x8F6AE70, inside the text cave 0x8F6A000..0x8F6C000 other payloads use */ //     /* stays in the eboot cave: moved to the own block, the game closed when the wheel was scrolled (console 2026-12-02); it starts a game thread (icon_worker) */
 #define RI_IC       0xE804E50u                 /* {u32 req, u32 done, u64 img, u64 tm, u64 pthread_create, u64 tex} 0x28 B */
 #define RI_HAL_A    0xAF8D9F0u                 /* bss pointers to the two UI HALs; HAL +0x9E80 = texture manager */
 #define RI_HAL_B    0xAF8D9F8u
@@ -2278,7 +2277,7 @@ static int ri_tick(void) {
     if (!phys_rw(g_base + RI_ST + 0x2C, &ver, 4, 0) && ver != RI_MAGIC) { lg("Radio inject: state was cleared: written again"); ri_state_write(); }
     ri_song();
     /* Radio-only name object replaces the legacy label capture. */
-    /* Native radio: no icon hook, its legacy cave overlaps another payload. */
+    /* Native radio: no icon hook, its legacy cave overlaps other payloads. */
     uint16_t id = 0xFFFF;
     if (g_ri_st && !rc_rd(g_ri_st + 8, &id, 2) && id != g_ri_target) {   /* the station's sound id (it can change) */
         g_ri_target = id; phys_rw(g_base + RI_ST + 0x18, &g_ri_target, 4, 1);
@@ -2547,7 +2546,7 @@ static uint64_t patch_game(pid_t pid, int n) {
     uint64_t base = 0;
     for (int i = 0; i < 4000 && !(base = eboot_base(pid)); i++) usleep(5000);
     for (int i = 0; i < 1000 && !(g_cr3 = proc_cr3(pid)); i++) usleep(10000);
-    lg("Game pid %d base 0x%llx cr3 %llx", pid, (unsigned long long)base, (unsigned long long)g_cr3);
+    lg("game pid %d base 0x%llx cr3 %llx", pid, (unsigned long long)base, (unsigned long long)g_cr3);
     if (!base || !g_cr3) { notify("could not reach the game"); return 0; }
     /* own memory block: made later by own_tick, always (Gyro aim can be switched on live from its row, Color filter's
        own presets use it); patches that live in it are applied then */

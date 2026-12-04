@@ -1,147 +1,181 @@
-# VI-YTM · Radio de YouTube Music para Miami Simulator (PS5)
+<div align="center">
 
-**[English version](README.en.md)**
+<img src="assets/app-icon0.png" width="112" alt="Miami YTRadio icon">
 
-Payload para PS5 con jailbreak que añade a la rueda de radio de **Miami Simulator** una emisora más que reproduce
-**YouTube Music**: tus playlists, «Música que me gusta», playlists públicas o canciones que buscas. La propia PS5
-busca, descarga y decodifica el audio; no hace falta tener un ordenador encendido. Todo se controla desde una página
-web que sirve la consola, desde el móvil, el ordenador o el navegador de la propia PS5.
+# Miami YTRadio
 
-<p align="center">
-  <img src="docs/images/web-es.jpg" width="62%" alt="Página de configuración">
-  <img src="docs/images/web-phone-es.jpg" width="22%" alt="Página de configuración en el móvil">
-</p>
+**Your YouTube Music, live on the in-game radio of Miami Simulator, on a jailbroken PS5.**
 
-> [!IMPORTANT]
-> **Aviso: proyecto personal hecho con IA.** Este payload se ha desarrollado con ayuda de inteligencia artificial
-> (Claude, de Anthropic) a partir del parche **Custom radio** de [VI-Patch](https://github.com/ZiZc3/VI-Patch).
-> Es un proyecto personal: lo comparto tal cual, **sin garantías** y **sin compromiso de seguir actualizándolo**.
-> Si una actualización del juego, del firmware o de YouTube lo rompe, puede que no haya arreglo. Úsalo bajo tu
-> propia responsabilidad.
+[![Release](https://img.shields.io/github/v/release/tepaseointenso/ps5-vi-ytm-radio?label=release&color=C9349B)](../../releases/latest)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-7B208F)](LICENSE)
+![Platform: PS5](https://img.shields.io/badge/platform-PS5%20(jailbroken)-3B146B)
+![Status: hobby project](https://img.shields.io/badge/status-hobby%20project-FF9B55)
 
-## Qué hace
+**English** · [Español](README.es.md)
 
-- **Emisora propia en la rueda de radio**, la última, con icono de YouTube Music y con el nombre de la playlist que
-  suena. Debajo aparecen el tema, el artista y la pista «L2 Cambiar canción R2».
-- **Tu cuenta de YouTube**: inicio de sesión con código de TV (sin cookies ni contraseñas). Ves tus playlists, también
-  las privadas, «Música que me gusta» y mixes.
-- **Buscar canciones**: la que eliges suena al momento y después la radio sigue con tu playlist.
-- **Sin cuenta**: pega el enlace de una playlist pública u oculta, o de una canción.
-- **Controles**: anterior, siguiente, pausa, volumen (0–200 %) y elegir un tema de la cola, desde la web.
-  - En el juego, con la rueda abierta sobre la emisora: **R2** pasa a la siguiente y **L2** vuelve a la anterior.
-  - Conduciendo: **L3 + cruceta derecha/izquierda**.
-- **Título en vivo**: el texto de la rueda se actualiza sin cerrarla.
-- **App en la pantalla de inicio** («Radio YT Music»): abre el navegador de la consola con un código QR y la dirección
-  para configurar la radio desde el móvil.
-- **Idioma de la consola**: la web, las notificaciones y los textos salen en español o en inglés.
-- **Convive con [another payload](another payload project)** sin tocar su configuración ni su memoria.
+<img src="docs/images/web-en.jpg" width="66%" alt="Settings page">&nbsp;<img src="docs/images/web-phone-en.jpg" width="23%" alt="Settings page on a phone">
 
-<p align="center"><img src="docs/images/app-qr-es.jpg" width="70%" alt="Página de la app en la PS5, con código QR"></p>
+</div>
 
-## Requisitos
+---
+
+## Contents
+
+- [What it is](#what-it-is)
+- [Features](#features)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [How to use it](#how-to-use-it)
+- [Troubleshooting](#troubleshooting)
+- [Known limitations](#known-limitations)
+- [Building from source](#building-from-source)
+- [About this project](#about-this-project)
+- [Credits and license](#credits-and-license)
+
+## What it is
+
+Miami YTRadio is a payload for jailbroken PS5 consoles that adds **one more station to the radio wheel of Miami
+Simulator**. The station plays **YouTube Music**: your own playlists, your liked songs, public playlists, or any song
+you search for.
+
+The console does all the work: it finds, downloads and decodes the music itself, so no computer has to stay on. You
+control it from a web page the PS5 serves, on your phone, your computer or the console's own browser.
+
+## Features
 
 | | |
 |---|---|
-| **Consola** | PS5 con jailbreak, un cargador de payloads ELF en el puerto **9021** (elfldr) y **kstuff**. Probado en firmware **10.01**. |
-| **Juego** | **Miami Simulator `PPSA38500`**, el mismo build que usa **VI-Patch 1.9.2**. Con otra versión del juego el payload no toca nada y lo indica en el registro. |
-| **Red** | La PS5 con Internet. Para configurarla desde el móvil o el ordenador, que estén en la misma red que la consola. |
-| **Cuenta** | Opcional. Sin cuenta funcionan las playlists públicas, las ocultas, las canciones por enlace y la búsqueda. |
+| 📻 **A station of its own** | The last station on the wheel, with its own icon, named after the playlist that is playing. The wheel shows the song, the artist and an *L2 / R2* hint. |
+| 🔐 **Your YouTube account** | Sign in with a TV code, with no passwords or cookies. Your playlists, private ones and "Liked music" included, appear on the page. |
+| 🔎 **Song search** | Search for a song or an artist and tap it: it plays right away, then the radio carries on with your playlist. |
+| 🔗 **No account needed** | Paste a link to a public or unlisted playlist, or to a single song. |
+| 🎮 **Controller shortcuts** | With the wheel open on the station, **R2** skips to the next song and **L2** goes back. |
+| 🏷️ **Live title** | The wheel's text updates without having to close it. |
+| 📱 **Home screen app** | A *Miami YTRadio* tile opens the console's browser with a QR code, so you can set it up from your phone in seconds. |
+| 🌐 **English and Spanish** | The page, notifications and wheel texts follow the console's language. |
 
-**No hace falta VI-Patch.** VI-YTM ya trae la parte de radio que necesita. Si también usas VI-Patch, no actives su
-grupo «Custom radio» a la vez: los dos usan la misma emisora oculta del juego.
+<div align="center"><img src="docs/images/app-qr-en.jpg" width="72%" alt="The home screen app: a QR code to set up the radio from a phone"></div>
 
-## Instalación
+## Requirements
 
-1. Descarga `vi-ytm.elf` de la última [release](../../releases/latest).
-2. Envíalo al cargador de payloads (puerto 9021) con PS5Upload, Payload Manager o desde un ordenador:
-   ```bash
-   nc <IP-de-la-PS5> 9021 < vi-ytm.elf
-   ```
-   Se puede enviar antes o después de abrir el juego. Para que arranque solo, guárdalo en tu gestor de payloads con
-   carga automática.
-3. La PS5 muestra una notificación con la dirección de configuración: `http://<IP-de-la-PS5>:9201`. La primera vez
-   también aparece la app **Radio YT Music** en la pantalla de inicio.
-4. Abre esa dirección y elige qué suena:
-   - **Con tu cuenta**: pulsa **Conectar con YouTube**, abre en el móvil la dirección que aparece, escribe el código
-     y elige una playlist.
-   - **Buscar**: escribe una canción o un artista y tócala.
-   - **Pegar enlace**: una playlist o canción de YouTube o YouTube Music.
-5. En el juego, sube a un vehículo y abre la rueda de radio: la emisora es la última.
+| | |
+|---|---|
+| **Console** | A jailbroken PS5 with an ELF payload loader on port **9021** (for example elfldr) and **kstuff** loaded. Tested on firmware **10.01**. |
+| **Game** | **Miami Simulator, `PPSA38500`, version 01.002.001.** Other versions are not supported: the payload detects them and does nothing. |
+| **Network** | Internet access on the PS5. Your phone or computer must be on the **same network** as the console to open the settings page. |
+| **YouTube account** | Optional. Without one you can still use search, public or unlisted playlists, and song links. |
 
-**Para actualizar**, envía el payload nuevo: la copia nueva cierra la anterior y ocupa su sitio. No se duplica la
-emisora ni hace falta reiniciar el juego. Aun así, guarda la partida antes, por si acaso.
+> [!NOTE]
+> Miami YTRadio works on its own. If you also use another radio mod or patch that adds a custom station, turn that
+> station off: both use the same hidden station of the game.
 
-## Uso y privacidad
+## Installation
 
-- La sesión de YouTube se guarda solo en la consola (`/data/vi-ytm/auth.json`, únicamente el token de renovación) y
-  se renueva sola. **Cerrar sesión** la borra de la consola. No se revoca en Google a propósito: el permiso es el de
-  «YouTube para TV» y revocarlo también cerraría YouTube en tus televisores.
-- La web no muestra nunca el token. Cualquiera en tu red local puede abrir la página, ver tus playlists y elegir qué
-  suena. No abras el puerto 9201 a Internet.
-- La playlist, su nombre, el volumen y el tema actual se guardan en `/data/vi-ytm/settings.json` y se recuperan al
-  volver a arrancar.
-- Para desactivar el título en vivo de la rueda, crea `/data/vi-ytm/radio/radio.txt` con la línea `live_label=0`.
+1. **Download** `miami-ytradio.elf` from the [latest release](../../releases/latest).
+2. **Send it to the console** through your payload loader on port 9021. Any of these works:
+   - a payload sender app on your computer (for example PS5Upload);
+   - your payload manager on the console;
+   - from a terminal:
+     ```bash
+     nc <PS5-IP> 9021 < miami-ytradio.elf
+     ```
+   You can send it before or after starting the game.
+3. **Wait for the notification.** The PS5 shows the settings address, for example `http://192.168.1.50:9201`.
+   The first time, a **Miami YTRadio** tile also appears on the home screen.
+4. *(Optional)* **Autoload.** To have it start by itself after each jailbreak, add it to your payload manager's
+   autoload list.
 
-## Limitaciones conocidas
+**Updating:** send the new version the same way. It replaces the running copy by itself: you don't need to restart
+the game, and the station is never duplicated. Saving your game first is still a good idea.
 
-- Si YouTube cambia sus clientes o sus respuestas, la búsqueda o la descarga del audio pueden dejar de funcionar
-  hasta adaptar el código.
-- Solo funciona con el build del juego indicado; las direcciones de memoria son las de esa versión.
-- Se cargan como mucho unas 1500 canciones por playlist con cuenta (1000 sin ella). Empieza a sonar con la primera
-  página.
-- Los mixes de artista de YouTube Music no se pueden cargar. Los mixes de una canción traen unas 13 canciones.
-- Al actualizar o reiniciar el payload se conserva el tema, pero no el punto dentro de la canción.
-- El tema y el artista salen en la rueda con el mismo tamaño de letra que el nombre de la emisora.
-- **Título en vivo**: para refrescarlo, la radio salta un instante a la emisora vecina y vuelve. Con la rueda abierta,
-  la canción nueva empieza tras ese salto, menos de un segundo después. Si algo falla, se desactiva solo para esa
-  partida y el título nuevo aparece al reabrir la rueda.
-- Los vídeos en directo y los de más de 20 minutos no salen en la búsqueda.
+## How to use it
 
-## Compilar desde el código
+### 1. Open the settings page
 
-Probado en macOS (Apple Silicon) con Homebrew.
+Use any of these:
+- **From your phone:** open the *Miami YTRadio* tile on the PS5 home screen and scan the QR code.
+- **From a computer or phone:** type the address from the notification, for example `http://192.168.1.50:9201`.
+- **On the console:** open the tile and press *Set it up here, on the console*.
 
-- [PS5 Payload SDK](https://github.com/ps5-payload-dev/sdk) (`PS5_PAYLOAD_SDK`).
-- Librerías portadas de [PacBrew](https://github.com/ps5-payload-dev/pacbrew-repo) v0.40.2 (`RADIO_PORTS`): curl,
-  OpenSSL, FFmpeg y sus dependencias.
-- LLVM y lld de Homebrew (`brew install llvm lld`).
+### 2. Choose what plays
+
+| Tab | What to do |
+|---|---|
+| **My playlists** | Press **Connect with YouTube**, open the address shown on your phone, enter the code and allow access. Your playlists appear; tap one to play it. |
+| **Search** | Type a song or an artist and tap a result. It plays now, then the radio goes back to your playlist. |
+| **Paste a link** | Paste a YouTube or YouTube Music link to a playlist or a song and press **Play**. |
+
+### 3. Listen in the game
+
+Get in a vehicle and open the radio wheel. **The station is the last one on the wheel.** From the settings page you
+can pause, skip, change the volume or pick a song from the queue at any time.
+
+### Privacy
+
+- Your YouTube session stays **only on the console** (just a renewal token) and renews itself. *Sign out* deletes it
+  from the console.
+- The settings page never shows your token. Anyone on your local network can open the page and choose what plays, so
+  **never expose port 9201 to the Internet**.
+
+## Troubleshooting
+
+| Problem | What to try |
+|---|---|
+| The station is not on the wheel | Check the game version (01.002.001). Get in a vehicle and open the wheel: the station is the **last** one. Send the payload again if needed. |
+| The settings page doesn't open | Use the exact address from the notification, and make sure the phone or computer is on the same network as the PS5. |
+| "Could not play the song" | Try another song. If no song plays, YouTube may have changed something on their side. |
+| The wheel title takes a moment to change | That is expected: it updates less than a second after the song changes. To turn it off, create `/data/vi-ytm/radio/radio.txt` with the line `live_label=0`. |
+
+Logs are in `/data/vi-ytm/payload.log` (game integration) and `/data/vi-ytm/radio.log` (YouTube and playback).
+
+## Known limitations
+
+- It depends on how YouTube works today. If YouTube changes its services, search or playback can stop working until
+  the code is updated.
+- Only one game version is supported, because the payload uses that version's memory addresses.
+- Long playlists load up to about 1,500 songs with an account (1,000 without one). Music starts with the first page.
+- YouTube Music artist mixes can't be loaded.
+- Live streams and videos longer than 20 minutes are left out of search results.
+- After restarting the payload, the current song is kept, but it starts from the beginning.
+- With the wheel open, a new song starts less than a second late, while the wheel title refreshes.
+
+## Building from source
+
+Tested on macOS (Apple Silicon) with Homebrew. You need:
+
+- the [PS5 Payload SDK](https://github.com/ps5-payload-dev/sdk);
+- the PS5 ports of curl, OpenSSL and FFmpeg from [PacBrew](https://github.com/ps5-payload-dev/pacbrew-repo) (v0.40.2);
+- LLVM and lld from Homebrew: `brew install llvm lld`.
 
 ```bash
-PS5_PAYLOAD_SDK=/ruta/a/ps5-payload-sdk RADIO_PORTS=/ruta/a/pacbrew bash tools/build.sh
-# resultado: build/vi-ytm.elf
-bash tools/test-host.sh        # pruebas en el ordenador (decodificación, validación de enlaces)
+PS5_PAYLOAD_SDK=/path/to/ps5-payload-sdk RADIO_PORTS=/path/to/pacbrew bash tools/build.sh
+# output: build/miami-ytradio.elf
+
+bash tools/test-host.sh   # tests that run on the computer
 ```
 
-Los detalles internos (cómo se engancha al juego, memoria, convivencia con another payload, diagnóstico y herramientas) están en
-[docs/TECHNICAL.md](docs/TECHNICAL.md).
+How it works inside is described, in Spanish, in [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
-## Créditos
+## About this project
 
-Este proyecto existe gracias al trabajo de otras personas:
+> [!IMPORTANT]
+> **This is a personal hobby project.** I made it for fun, with the help of AI (Claude, by Anthropic), building on the
+> *Custom radio* work of the VI-Patch project. It is shared **as is, with no warranty**, and **I can't promise to keep
+> updating it**. A game, firmware or YouTube update may break it at any time. Use it at your own risk, and save your
+> game before trying it.
 
-- **[VI-Patch](https://github.com/ZiZc3/VI-Patch)** de **ZiZc3**: toda la integración con el juego sale de su grupo
-  **Custom radio**. Eso incluye la emisora oculta, la inyección de audio en el reproductor del juego, el nombre en la
-  rueda, el icono, L2/R2 y el salto para el título en vivo. Está en `vendor/vipatch`, adaptado para no chocar con another payload.
-- **[lowbit](https://github.com/lowbit)**: el trabajo detrás del nombre del tema en la rueda, L2/R2, la emisión en
-  vivo y el nivel de volumen de Custom radio (según los créditos de VI-Patch).
-- **[ytps5](https://github.com/haasele/ytps5)** / youtube-tv de **BlackBearReloaded**: el cliente de YouTube (InnerTube,
-  descifrado de URLs e inicio de sesión con código de TV), en `vendor/yt` (GPL-3.0-or-later).
-- **[another author / another payload](another payload project)**: referencia para convivir con su generador de fotogramas.
-- **[PS5 Payload SDK](https://github.com/ps5-payload-dev/sdk)** y **PacBrew** (ps5-payload-dev, john-tornblom y
-  colaboradores): la base para compilar payloads y las librerías portadas.
-- **[QR Code generator](https://github.com/nayuki/QR-Code-generator)** de Project Nayuki (MIT) y
-  **[yyjson](https://github.com/ibireme/yyjson)** (MIT).
-- **FFmpeg**, **curl** y **OpenSSL**: decodificación de audio y conexiones HTTPS.
-- La idea de la app web en la pantalla de inicio sigue el método de Payload Manager y Kraken Mount (`param.json` con
-  `deeplinkUri`).
-- Desarrollado con ayuda de **Claude** (Anthropic).
+Bug reports and ideas are welcome as issues, but answers and fixes depend on my free time.
 
-Más detalle de licencias en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+## Credits and license
 
-## Licencia
+Miami YTRadio stands on the work of others:
 
-[GPL-3.0](LICENSE). Incluye código adaptado de VI-Patch y de ytps5/youtube-tv, que conservan la autoría de sus
-autores.
+- the **Custom radio** patch of [VI-Patch](https://github.com/ZiZc3/VI-Patch), by ZiZc3 and its contributors;
+- the YouTube client of [ytps5](https://github.com/haasele/ytps5), by BlackBearReloaded;
+- the PS5 homebrew community's SDK and ports, and open-source libraries such as FFmpeg, curl, OpenSSL, yyjson and
+  QR Code generator.
 
-Proyecto no oficial, sin relación con the developer Games, Take-Two, Sony ni Google/YouTube. Miami Simulator, PlayStation y
-YouTube son marcas de sus respectivos dueños.
+Details in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Released under the [GPL-3.0](LICENSE).
+
+<sub>Unofficial fan project. It is not affiliated with or endorsed by any game publisher, Sony or Google. PlayStation,
+PS5, YouTube and YouTube Music are trademarks of their respective owners.</sub>

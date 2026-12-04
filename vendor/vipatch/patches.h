@@ -272,7 +272,7 @@ static const struct pline g8[] = {
   {0x6c7c29b, 5, "e8b04d38f9", "e8e0d82e02"},
   {0x113c28c, 5, "e80f210000", "e96fd4e207"},
 };
-/* Close game fix by Eizovoid (another patch project): save-data test slot mount mode 0x20 -> 0x01 (read-only) */
+/* Close game fix by Eizovoid: save-data test slot mount mode 0x20 -> 0x01 (read-only) */
 static const struct pline gX[] = {
   {0x65743b2, 1, "20", "01"},
 };

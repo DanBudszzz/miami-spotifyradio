@@ -1,7 +1,7 @@
 ; VI-Patch 120 Hz v5 (2026-12-01): 120 Hz on every sceVideoOutOpen (HSgod's wrapper behaviour), the payload no
 ; longer arms the late call (pad_entry stays, unused). v4: sceVideoOutOpen GOT hook (first 120 Hz request) + a one-shot late ConfigureOutput(15) from the game's
 ; pad read (called every frame), armed by the payload once the game is set up: the system resets the output to 60 Hz
-; during startup; a call after that sticks (route of another payload project, which calls it at its module bring-up).
+; during startup; a call after that sticks (route of another PS5 payload, which calls it at its module bring-up).
 ; Method (IsOutputSupported / ConfigureOutput, mode 15 = 120 Hz, re-applied after every RegisterBuffers):
 ; illusionyy / PS Patch System (Apache-2.0). Open-slot route, early freeze, flip-rate constants: HSgod. Own code.
 ; Entered via the PLT `jmp [GOT]`: rsp = 8 mod 16, the game's arguments untouched.

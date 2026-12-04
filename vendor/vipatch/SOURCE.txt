@@ -1,14 +1,14 @@
 VI-Patch by ZiZc3 and contributors: https://github.com/ZiZc3/VI-Patch
 Version 1.9.2 (upstream commit 2548ca1, 2026-12-03), directory src/.
 
-Used here: vipatch.c, compiled into the VI-YTM payload through src/radio_game.c, for its "Custom radio" group
+Used here: vipatch.c, compiled into the Miami YTRadio payload through src/radio_game.c, for its "Custom radio" group
 (hidden station, audio injection cave, station name, icon, L2/R2, live label). The other files are the upstream
 sources and build inputs of the embedded parts (radioinject, radio/custom, caves).
 
-Changes made for VI-YTM (marked "vi-ytm" in the comments):
-- memory moved out of the areas another payload uses (see docs/TECHNICAL.md), caves relocated with relocate_cave.py;
+Changes made for Miami YTRadio (marked "vi-ytm" in the comments):
+- memory moved out of areas other payloads use (see docs/TECHNICAL.md), caves relocated with relocate_cave.py;
 - own block created once the game has finished starting, mprotect retried;
-- settings folder /data/vi-ytm, station name and texts from the VI-YTM service, English/Spanish wheel hint;
+- settings folder /data/vi-ytm, station name and texts from the Miami YTRadio service, English/Spanish wheel hint;
 - live label: label guard, request debounce (0.8 s), 2 s between hops, off for the game at the first failure, and the
   new song's audio held until the hop is done.
 
