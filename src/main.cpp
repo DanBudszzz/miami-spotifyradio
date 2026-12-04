@@ -9,6 +9,7 @@
 #include "tls.h"
 #include "web_ui.h"
 #include "bg_jpg.h"
+#include "crash.h"
 #include "log.hpp"
 #include "yyjson/yyjson.h"
 
@@ -508,6 +509,10 @@ static void announce() {
 }
 
 int main() {
+    mkdir(ROOT, 0777);
+    log_open("/data/vi-spr/radio.log");
+    crash_install();
+    LOG("start: pid %d", getpid());
     radio_notify(L("Miami SpotifyRadio: starting…"));
     int lock = bind_socket(SOCK_DGRAM, 9118, true);
     if (lock < 0) {
@@ -539,9 +544,8 @@ int main() {
     }
     if (listen(server, 8)) return 3;
 
-    mkdir(ROOT, 0777);
     mkdir("/data/vi-spr/radio", 0777);
-    log_open("/data/vi-spr/radio.log");
+    LOG("start: ports bound");
     state_ = L("Getting the radio ready");
     load_settings();
     tls_global_init();
@@ -584,11 +588,28 @@ int main() {
         }
     }).detach();
 
+    /* Each request gets its own thread with a real stack: mbedTLS certificate verification needs far more
+       than the payload's default thread stack, and a slow client must not block the page. */
     for (;;) {
         int client = accept(server, nullptr, nullptr);
         if (client >= 0) {
-            handle(client);
-            close(client);
+            pthread_attr_t attr;
+            pthread_attr_init(&attr);
+            pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+            pthread_attr_setstacksize(&attr, 1 << 20);
+            pthread_t t;
+            int made = pthread_create(&t, &attr, [](void *p) -> void * {
+                    int fd = (int)(intptr_t)p;
+                    handle(fd);
+                    close(fd);
+                    return nullptr;
+                }, (void *)(intptr_t)client);
+            if (made != 0) {
+                LOG("http: request thread failed (%d), handling inline", made);
+                handle(client);
+                close(client);
+            }
+            pthread_attr_destroy(&attr);
         } else
             wait_ms(50);
     }

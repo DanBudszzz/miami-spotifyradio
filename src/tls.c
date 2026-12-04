@@ -15,10 +15,8 @@
 
 #include <pthread.h>
 
-#include <mbedtls/ctr_drbg.h>
-#include <mbedtls/entropy.h>
+#include <mbedtls/entropy.h> // MBEDTLS_ERR_ENTROPY_SOURCE_FAILED for f_rng
 #include <mbedtls/error.h>
-#include <psa/crypto.h>
 
 #include "ca_bundle.h"
 #include "log.hpp"
@@ -26,20 +24,24 @@
 extern const unsigned char ca_bundle_pem[];
 extern const size_t ca_bundle_pem_len;
 
-static mbedtls_entropy_context entropy;
-static mbedtls_ctr_drbg_context drbg;
 static mbedtls_x509_crt roots;
 static mbedtls_ssl_config conf;
-// The DRBG is shared by every connection (gateway, REST, images) on several threads.
-static pthread_mutex_t drbg_lock = PTHREAD_MUTEX_INITIALIZER;
+
+/* The console's kernel CSPRNG (sysctl KERN_ARND) is a full CSPRNG, so it can feed mbedTLS directly. The
+   shared CTR_DRBG is what faulted on this firmware whenever it was asked for bytes (the handshake died at
+   "client hello, current time", the last step before the client random is generated). */
+int mbedtls_hardware_poll(void *data, unsigned char *output, size_t len, size_t *olen);
 
 static int locked_random(void *unused, unsigned char *out, size_t len)
 {
     (void)unused;
-    pthread_mutex_lock(&drbg_lock);
-    int ret = mbedtls_ctr_drbg_random(&drbg, out, len);
-    pthread_mutex_unlock(&drbg_lock);
-    return ret;
+    size_t got = 0;
+    int ret = mbedtls_hardware_poll(NULL, out, len, &got);
+    if (ret != 0 || got != len) {
+        LOG("rng: kernel entropy gave %zu of %zu (ret %d)", got, len, ret);
+        return MBEDTLS_ERR_ENTROPY_SOURCE_FAILED;
+    }
+    return 0;
 }
 
 static void log_err(const char *what, int ret)
@@ -52,20 +54,17 @@ static void log_err(const char *what, int ret)
 int tls_global_init(void)
 {
     int ret;
-    if (psa_crypto_init() != PSA_SUCCESS) // TLS 1.3 in mbedTLS 3.6 needs PSA
-        return -1;
-    mbedtls_entropy_init(&entropy);
-    mbedtls_ctr_drbg_init(&drbg);
     mbedtls_x509_crt_init(&roots);
     mbedtls_ssl_config_init(&conf);
-    if ((ret = mbedtls_ctr_drbg_seed(&drbg, mbedtls_entropy_func, &entropy, NULL, 0)) != 0)
-        return log_err("drbg seed", ret), ret;
     // Partial failures are fine: a few odd roots in a system bundle may not parse.
     if ((ret = mbedtls_x509_crt_parse(&roots, ca_bundle_pem, ca_bundle_pem_len)) < 0)
         return log_err("ca parse", ret), ret;
     if ((ret = mbedtls_ssl_config_defaults(&conf, MBEDTLS_SSL_IS_CLIENT, MBEDTLS_SSL_TRANSPORT_STREAM,
                                            MBEDTLS_SSL_PRESET_DEFAULT)) != 0)
         return log_err("config", ret), ret;
+    /* TLS 1.3 needs a PSA key share while building the ClientHello and takes the payload down on this
+       firmware; Spotify serves 1.2, so cap the version. */
+    mbedtls_ssl_conf_max_tls_version(&conf, MBEDTLS_SSL_VERSION_TLS1_2);
     mbedtls_ssl_conf_authmode(&conf, MBEDTLS_SSL_VERIFY_REQUIRED);
     mbedtls_ssl_conf_ca_chain(&conf, &roots, NULL);
     mbedtls_ssl_conf_rng(&conf, locked_random, NULL);
@@ -137,6 +136,7 @@ static int is_dead(const struct sockaddr *sa)
 // One address with a deadline: the socket, or -1 (logged).
 static int connect_one(const char *host, const struct sockaddr *sa, socklen_t len, int i, int n)
 {
+    LOG("tls: trying address %d of %d", i + 1, n);
     int fd = socket(sa->sa_family, SOCK_STREAM, IPPROTO_TCP);
     if (fd < 0)
         return -1;
@@ -162,6 +162,7 @@ static int connect_one(const char *host, const struct sockaddr *sa, socklen_t le
         close(fd);
         return -1;
     }
+    LOG("tls: tcp established to %s", host);
     fcntl(fd, F_SETFL, flags); // blocking again: mbedTLS's recv then reports a timeout as an error
     struct timeval tv = {.tv_sec = IO_SECONDS};
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
@@ -179,7 +180,9 @@ static int connect_timed(mbedtls_net_context *net, const char *host, const char 
     int n = 0;
 #ifdef __PROSPERO__
     struct in_addr v4[10];
+    LOG("tls: resolving %s", host);
     int found = resolve_all(host, v4, 10);
+    LOG("tls: %s resolved to %d address(es)", host, found);
     for (; n < found; n++) {
         struct sockaddr_in *a = (struct sockaddr_in *)&addrs[n];
         *a = (struct sockaddr_in){.sin_len = sizeof *a, .sin_family = AF_INET, .sin_port = htons((uint16_t)atoi(port)),
@@ -189,6 +192,7 @@ static int connect_timed(mbedtls_net_context *net, const char *host, const char 
 #endif
     struct addrinfo hints = {.ai_family = AF_UNSPEC, .ai_socktype = SOCK_STREAM, .ai_protocol = IPPROTO_TCP}, *list;
     if (n == 0) {
+        LOG("tls: falling back to getaddrinfo for %s", host);
         if (getaddrinfo(host, port, &hints, &list) != 0)
             return MBEDTLS_ERR_NET_UNKNOWN_HOST;
         for (struct addrinfo *a = list; a && n < 10; a = a->ai_next, n++) {
@@ -217,13 +221,16 @@ int tls_connect(tls_conn *c, const char *host, const char *port)
     mbedtls_ssl_init(&c->ssl);
     if ((ret = connect_timed(&c->net, host, port)) != 0)
         return log_err("connect", ret), ret;
+    LOG("tls: ssl setup for %s", host);
     if ((ret = mbedtls_ssl_setup(&c->ssl, &conf)) != 0 ||
         (ret = mbedtls_ssl_set_hostname(&c->ssl, host)) != 0)
         return log_err("setup", ret), ret;
     mbedtls_ssl_set_bio(&c->ssl, &c->net, mbedtls_net_send, mbedtls_net_recv, NULL);
+    LOG("tls: handshake with %s", host);
     while ((ret = mbedtls_ssl_handshake(&c->ssl)) != 0)
         if (ret != MBEDTLS_ERR_SSL_WANT_READ && ret != MBEDTLS_ERR_SSL_WANT_WRITE)
             return log_err("handshake", ret), ret;
+    LOG("tls: handshake ok with %s (%s)", host, mbedtls_ssl_get_version(&c->ssl));
     return 0;
 }
 

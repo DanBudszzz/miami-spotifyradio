@@ -20,7 +20,9 @@ mkdir -p build/obj
 
 # mbedTLS is the slow part: compile once, reuse while its sources do not change.
 lib=$deps/libmbedtls.a
-if [[ ! -f $lib ]] || [[ -n $(find "$mb/library" -name '*.c' -newer "$lib" | head -1) ]]; then
+# The config headers change struct layouts, so they must trigger a rebuild as well as the sources.
+if [[ ! -f $lib ]] || [[ -n $(find "$mb/library" -name '*.c' -newer "$lib" | head -1) ]] \
+   || [[ src/platform/mbedtls_config_ps5.h -nt $lib || src/platform/mbedtls_config_core.h -nt $lib ]]; then
     echo "  CC   mbedTLS"
     rm -rf "$deps/obj-mbedtls"; mkdir -p "$deps/obj-mbedtls"
     for f in "$mb"/library/*.c; do
@@ -34,7 +36,7 @@ fi
 CFLAGS=(-std=gnu11 -O2 -Isrc -Ivendor -Ivendor/vipatch -I"$mb/include" -fstack-protector-strong -D__unix__)
 CXXFLAGS=(-std=c++20 -O2 -Isrc -Ivendor -I"$mb/include" -fstack-protector-strong)
 objs=()
-for f in src/lang.c src/spotify.c src/http.c src/tls.c src/ingest.c src/pcm.c src/pkce.c src/random.c \
+for f in src/lang.c src/crash.c src/spotify.c src/http.c src/tls.c src/ingest.c src/pcm.c src/pkce.c src/random.c \
          src/sha256.c src/radio_game.c src/platform/entropy_ps5.c vendor/qrcodegen/qrcodegen.c vendor/yyjson/yyjson.c; do
     o=build/obj/$(basename "${f%.c}").o
     echo "  CC   $f"

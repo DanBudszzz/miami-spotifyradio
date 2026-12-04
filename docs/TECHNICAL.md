@@ -22,6 +22,7 @@ and apply verbatim.
 | `vendor/vipatch` | VI-Patch 1.9.2's Custom radio code, adapted by upstream. |
 | `vendor/qrcodegen`, `vendor/yyjson` | QR generator and JSON parser. |
 | `src/platform` | mbedTLS overrides for the console and the kernel-CSPRNG entropy source. |
+| `src/crash.c` | Fatal-signal handler: prints `sig/addr/rip/rsp` to stderr (the deploy terminal) and exits. Never writes to `/data` from signal context. |
 | `tools` | Dependency fetch, build, host tests, a mock PCM sender, icon generators. |
 
 ## How it works
@@ -112,3 +113,12 @@ exchange with a bogus client (must be `400 invalid_client`) and `/v1/me` without
 proves DNS, TLS, the CA bundle, request framing and reply parsing.
 
 `tools/mock-sender.py` sends a tone or a WAV to `9100`, so the console side can be tested without a phone.
+
+## TLS on the console
+
+mbedTLS's shared CTR_DRBG faults on this firmware the first time it is asked for bytes: the handshake reached
+"client hello, current time", the line printed just before the client random is generated, and the process
+died there (`SIGSEGV`, seen in `/devlog/system/sce_coredumps.0`). Reproduced with a bogus callback code, so it
+is the RNG and not Spotify. `tls.c` therefore does not use the DRBG at all: `f_rng` reads the kernel CSPRNG
+(`sysctl KERN_ARND`, the same source `entropy_ps5.c` feeds to mbedTLS) on every call. TLS is also capped at
+1.2, because the 1.3 key-share path in `write client hello` crashes as well; Spotify serves 1.2.
