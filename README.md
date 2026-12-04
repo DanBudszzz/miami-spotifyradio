@@ -18,7 +18,11 @@ Convive con another payload: no toca su configuración, sus presets (Media inclu
 1. Compila (ver abajo) o usa `build/vi-ytm.elf`.
 2. Envía `vi-ytm.elf` al cargador (puerto 9021), con PS5Upload o con
    `nc 192.168.1.50 9021 < build/vi-ytm.elf`. Se puede enviar antes o después de abrir el juego.
-3. Abre `http://<IP-de-la-PS5>:9201/` y elige qué suena:
+3. Al arrancar, la PS5 muestra una notificación con la dirección de configuración, y la primera vez el payload crea
+   en la pantalla de inicio la app **Radio YT Music** (`VYTM00001`, como las de Payload Manager o Kraken Mount).
+   Esa app abre el navegador de la consola en `http://127.0.0.1:9201/app`: un código QR y la dirección para configurar
+   la radio desde el móvil o el ordenador (misma red Wi-Fi), o un botón para hacerlo en la propia consola.
+   Abre `http://<IP-de-la-PS5>:9201/` (sin `/app`: la interfaz completa, sin QR) y elige qué suena:
    - **Con tu cuenta**: pulsa **Iniciar sesión con YouTube**, introduce el código que aparece en
      `google.com/device` desde el móvil y elige una de tus playlists (también privadas, «Música que me gusta» y mixes).
    - **Sin cuenta**: pega el enlace de una playlist pública o de una canción y pulsa **Cargar playlist**.
@@ -98,7 +102,7 @@ zonas están documentadas en `vendor/vipatch/caves.map`.
 
 ## Limitaciones conocidas
 
-- Solo playlists o canciones públicas; sin cuenta de YouTube. Si YouTube cambia sus clientes, la obtención del audio
+- Sin cuenta, solo playlists o canciones públicas u ocultas. Si YouTube cambia sus clientes, la obtención del audio
   puede dejar de funcionar hasta adaptar `vendor/yt`.
 - Se cargan como mucho ~1500 canciones por playlist con cuenta (1000 sin ella); empieza a sonar con la primera página.
 - Los mixes de artistas de YouTube Music (p. ej. «Flow Pesado») no se pueden cargar; los mixes de una canción traen una
@@ -108,8 +112,11 @@ zonas están documentadas en `vendor/vipatch/caves.map`.
   el registro.
 - La etiqueta es texto del juego con el tamaño de letra del nombre: el tema y el artista salen al mismo tamaño que
   «YT Music», no más pequeños como en las emisoras originales.
-- Si cambias de emisora o mueves el stick justo durante el refresco del texto en vivo, el refresco se desactiva para
-  esa partida tras dos fallos; el título nuevo aparece entonces al reabrir la rueda.
+- El texto de la rueda no cambia en vivo: con la rueda abierta, L2 / R2 cambian la canción al instante, pero el título
+  nuevo aparece al reabrir la rueda. El refresco en vivo («hop») está desactivado: escribía en la cola de eventos del
+  juego sin su bloqueo y, con cambios seguidos, cruzaba emisoras y nombres y llegó a colgar el juego.
+- Idiomas: la web, las notificaciones, los mensajes y la pista de la rueda siguen el idioma de la consola
+  (español de España o Latinoamérica = español; cualquier otro = inglés).
 
 ## Compilación
 
