@@ -18,15 +18,17 @@ static int ring_write(uint64_t va,const void *src,size_t n){
  return phys_rw(va,(void*)src,n,1);
 }
 static int ring_fail_logged;
+static int64_t title_t;static size_t title_frames;static char title_last[192];   /* when the song title last changed; frames pushed since */
 int radio_pcm_push(const int16_t *pcm,size_t frames){
  pthread_mutex_lock(&radio_mutex);struct stream_ring s;int n=-1;
+ if(!title_frames&&lv_hold(now_ms(),title_t)){pthread_mutex_unlock(&radio_mutex);return 0;}   /* the label hop's silence before the song, not in it */
  if(ring_read(&s)){
   uint32_t q=s.w-s.r;
   if(q>65536){uint32_t w=s.r;if(!phys_rw(g_base+RI_ST+0x10,&w,4,1)){lg("radio ring: w %u r %u out of step: restarted at the read position",s.w,s.r);s.w=w;q=0;}}
   if(q<14400){size_t take=14400-q;if(take>frames)take=frames;uint32_t at=s.w&65535,first=65536-at;if(first>take)first=(uint32_t)take;
    if(!ring_write(s.ring+0xc00+(uint64_t)at*4,pcm,(size_t)first*4)&&
      (first==take||!ring_write(s.ring+0xc00,pcm+first*2,(take-first)*4))){
-      uint32_t w=s.w+(uint32_t)take;if(!phys_rw(g_base+RI_ST+0x10,&w,4,1))n=(int)take;
+      uint32_t w=s.w+(uint32_t)take;if(!phys_rw(g_base+RI_ST+0x10,&w,4,1)){n=(int)take;title_frames+=take;}
    }else if(ring_fail_logged++<5)lg("radio ring: PCM write failed at ring %llx frame %u (%zu frames)",(unsigned long long)s.ring,at,take);
   }else n=0;
  }
@@ -37,7 +39,7 @@ void radio_volume(int v){if(v<0)v=0;if(v>200)v=200;float gain=(float)v/100/32768
 static char radio_station[160];
 void radio_notify(const char *text){notify_t n;memset(&n,0,sizeof n);snprintf(n.msg,sizeof n.msg,"%s",text?text:"");lg("NOTE %s",n.msg);sceKernelSendNotificationRequest(0,&n,sizeof n,0);}
 void radio_station_name(const char *name){pthread_mutex_lock(&radio_mutex);snprintf(radio_station,sizeof radio_station,"%s",name?name:"");if(radio_attached)phys_rw(g_base+RI_STN,radio_station,strlen(radio_station)+1,1);pthread_mutex_unlock(&radio_mutex);}
-void radio_track_title(const char *title,const char *artist){char text[192],art[192];snprintf(text,sizeof text,"%s",title?title:"");snprintf(art,sizeof art,"%s",artist?artist:"");pthread_mutex_lock(&radio_mutex);if(radio_attached){phys_rw(g_base+RI_STN,radio_station,strlen(radio_station)+1,1);phys_rw(g_base+RI_ART,art,strlen(art)+1,1);phys_rw(g_base+RI_STG,text,strlen(text)+1,1);}pthread_mutex_unlock(&radio_mutex);}
+void radio_track_title(const char *title,const char *artist){char text[192],art[192];snprintf(text,sizeof text,"%s",title?title:"");snprintf(art,sizeof art,"%s",artist?artist:"");pthread_mutex_lock(&radio_mutex);if(strcmp(text,title_last)){snprintf(title_last,sizeof title_last,"%s",text);title_t=now_ms();title_frames=0;}if(radio_attached){phys_rw(g_base+RI_STN,radio_station,strlen(radio_station)+1,1);phys_rw(g_base+RI_ART,art,strlen(art)+1,1);phys_rw(g_base+RI_STG,text,strlen(text)+1,1);}pthread_mutex_unlock(&radio_mutex);}
 int radio_game_diag(char *out,size_t cap){pthread_mutex_lock(&radio_mutex);struct stream_ring s;int ok=ring_read(&s);if(!ok)memset(&s,0,sizeof s);
  int n=snprintf(out,cap,"{\"attached\":%d,\"own\":%d,\"rc_state\":%d,\"inject\":%d,\"station\":\"%llx\",\"target\":%u,\"name_hook\":%d,\"ring\":\"%llx\",\"w\":%u,\"r\":%u,\"calls\":%u,\"hits\":%u,\"under\":%u,\"allocs\":%u,\"frames\":%u}",
   radio_attached,g_own,g_rc_state,g_ri,(unsigned long long)g_ri_st,g_ri_target,name_ready,(unsigned long long)s.ring,s.w,s.r,s.calls,s.hits,s.under,s.allocs,s.frames);

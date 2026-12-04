@@ -113,8 +113,9 @@ zonas están documentadas en `vendor/vipatch/caves.map`.
 - La etiqueta es texto del juego con el tamaño de letra del nombre: el tema y el artista salen al mismo tamaño que
   «YT Music», no más pequeños como en las emisoras originales.
 - El refresco en vivo del texto («hop») escribe en la cola de eventos del juego sin su bloqueo; con cambios seguidos
-  llegó a cruzar emisoras y a colgar el juego. Ahora va con frenos: como mucho un salto cada 3 s, solo con la rueda
-  quieta, y al primer fallo se apaga para esa partida (el título nuevo aparece entonces al reabrir la rueda). Se puede
+  llegó a cruzar emisoras y a colgar el juego. Ahora va con frenos: espera 0,8 s sin cambios de texto, como mucho un
+  salto cada 2 s, solo con la rueda quieta; con la rueda abierta la canción nueva empieza tras el salto (su silencio cae
+  entre canciones), y al primer fallo se apaga para esa partida (el título nuevo aparece entonces al reabrir la rueda). Se puede
   desactivar con `live_label=0` en `/data/vi-ytm/radio/radio.txt`.
 - Diseño de la web y de la página del QR: fondo de palmeras al atardecer (`assets/bg.jpg`, incrustado con
   `tools/make_bg.py` en `src/bg_jpg.h` y servido en `/bg.jpg`) con paneles de cristal en la paleta de Miami Simulator.

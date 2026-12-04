@@ -1843,7 +1843,7 @@ static void lv_unmute_tick(void) {      /* 1.5 s after the hop ended; at once wh
 #define LV_PAD_RX 0xE063670u                      /* pad 0 +0x40 RX, +0x44 RY floats (GYRO-SYSTEM.md; right stick verified) */
 typedef struct { uint64_t key; uint32_t cap, count, head, pad; uint64_t ring; } lv_q;
 typedef struct { uint32_t id, index; uint64_t list; uint32_t zero, arg; } lv_ev;
-static int g_lv_cfg = -1, g_lv_off;              /* radio.txt live_label (read once per game); 1 = off for this game */
+static int g_lv_cfg = -1, g_lv_off, g_lv_open;   /* g_lv_open: wheel open on Custom (last lv_tick) */              /* radio.txt live_label (read once per game); 1 = off for this game */
 static struct {
     int stage, fails, heal; int64_t t, open_t, pad_t, q_t, last_hop;
     uint32_t pad_last, q_head, q_cap, head0, idx, other;
@@ -1852,7 +1852,7 @@ static struct {
 static void lv_reset(void) { memset(&g_lv, 0, sizeof g_lv); g_lv_cfg = -1; g_lv_off = 0; g_lv_req = 0; g_lv_prev[0] = 0; }
 /* vi-ytm, console 2026-12-04: R2 pressed a dozen times with the wheel open stacked a hop per song ~0.7 s apart and
    the game crashed (stations swapped, then payload.log ended mid-hop). Now: one hop for the LAST song only, once the
-   text has been quiet 1.2 s; 3 s between hops; never while the previous hop's station is still playing our song; the
+   text has been quiet 0.8 s; 2 s between hops; never while the previous hop's station is still playing our song; the
    first failure turns it off for this game. radio.txt live_label=0 = off. */
 static int lv_cfg(void) {
     if (g_lv_cfg >= 0) return g_lv_cfg;
@@ -1959,6 +1959,16 @@ static void lv_fail(const char *why) {
     if (++g_lv.fails >= 1 && !g_lv_off) { g_lv_off = 1; lg("Radio live label: off for this game (first failure)"); }
 }
 static void lv_to_verify(int64_t now, const char *why) { if (why) lg("Radio live label: %s", why); g_lv.stage = 3; g_lv.t = now; }
+/* vi-ytm, console 2026-12-04: the hop retunes the radio (neighbour, then Custom) and the game is silent for a moment
+   while it does. Fired at once it fell in the gap between songs; after the 0.8 s quiet wait it cut into the new song.
+   So the new song's first audio waits (radio_pcm_push) while a hop for its label is due: wheel open on Custom, a hop
+   allowed now, label not rewritten yet or its hop pending / running. 2 s at most after the title changed. */
+static int lv_hold(int64_t now, int64_t title_t) {
+    if (!g_game || g_rc_state != 2 || g_ri != 1 || !g_ri_st || g_lv_off || g_lv_cfg != 1 || now - title_t > 2000) return 0;
+    if (g_lv.stage) return 1;
+    if (!g_lv_open || now - g_lv.last_hop < 2000 || g_lv_mute != 0xFFFF) return 0;
+    return now - title_t < 200 || g_lv_req;
+}
 /* every 50 ms (game loop), Custom by radio inject only */
 static void lv_tick(void) {
     if (!g_game || g_rc_state != 2 || g_ri != 1 || !g_ri_st) { g_lv_req = 0; g_lv.stage = 0; return; }
@@ -1967,6 +1977,7 @@ static void lv_tick(void) {
     if (g_lv_off || !lv_cfg()) { g_lv_req = 0; g_lv.stage = 0; return; }
     int64_t now = now_ms();
     int open = wheel_on_custom(), idle = lv_input_idle(now);
+    g_lv_open = open;
     if (!open) g_lv.open_t = now;
     lv_q q; uint64_t e = lv_queue(&q);
     if (!e || q.count || q.head != g_lv.q_head || q.cap != g_lv.q_cap) { g_lv.q_t = now; if (e) { g_lv.q_head = q.head; g_lv.q_cap = q.cap; } }
@@ -1978,8 +1989,8 @@ static void lv_tick(void) {
                (long long)(now - g_lv_req_t), open, idle, e != 0, e ? q.count : 0, (long long)(now - g_lv.q_t));   /* vi-ytm diagnostics */
             g_lv_req = 0; return;
         }
-        if (!open || now - g_lv.open_t < 150 || !idle || !e || now - g_lv.q_t < 150 || now - g_lv.last_hop < 3000 ||
-            now - g_lv_req_t < 1200 || g_lv_mute != 0xFFFF) return;   /* vi-ytm: quiet text 1.2 s, 3 s apart, previous hop undone */
+        if (!open || now - g_lv.open_t < 150 || !idle || !e || now - g_lv.q_t < 150 || now - g_lv.last_hop < 2000 ||
+            now - g_lv_req_t < 800 || g_lv_mute != 0xFFFF) return;   /* vi-ytm: quiet text 0.8 s, 2 s apart, previous hop undone */
         if (!strcmp(g_lbl_last, g_lv.done_for)) { g_lv_req = 0; return; }
         int idx = lv_stations(st, &wheel);
         if (idx < 0 || rc_rd(q.ring + (uint64_t)((q.head + q.cap - 1) % q.cap) * sizeof last, &last, sizeof last)) { g_lv_req = 0; return; }
