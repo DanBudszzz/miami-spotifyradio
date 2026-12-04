@@ -1727,7 +1727,22 @@ static void ri_label(void) {
     if (phys_rw(g_base + CAP_RES, &obj, 8, 0) || !obj || rc_rd(obj, &vt, 8) || vt != g_base + 0xA7B7D20u - 0x400000u || rc_rd(obj + 8, &str, 8) || !str) return;
     int mine = str == a || str == b;
     if (obj != g_lbl_obj) { g_lbl_obj = obj; g_lbl_orig = 0; g_lbl_last[0] = 0; }
-    if (!mine) { g_lbl_orig = str; g_lbl_last[0] = 0; lg("Radio inject: wheel label object %llx (string %llx)", (unsigned long long)obj, (unsigned long long)str); }
+    if (mine && !g_lbl_orig) g_lbl_orig = 1;          /* already ours (an earlier payload): later strings must be Custom's by text */
+    if (!mine) {
+        /* vi-ytm (console 2026-12-04, names swapped): the game may hand the captured text object to ANOTHER station's
+           label (it gets that station's string). Taken over only while its string is the hidden station's own name
+           (the one the capture found, or its text), never another station's: that one keeps its name. */
+        char cur[128] = {0};
+        rc_rd(str, cur, sizeof cur - 1);
+        /* first sighting after the capture = Custom's (the capture cave records the object at Custom's own name lookup) */
+        int custom = !g_lbl_orig || str == g_lbl_orig || strstr(cur, "Mud Club Radio");
+        if (!custom) {
+            static uint64_t told;
+            if (told != str) { told = str; lg("Radio inject: label object %llx now holds another station's text (\"%.40s\"): left alone", (unsigned long long)obj, cur); }
+            g_lbl_last[0] = 0; return;
+        }
+        g_lbl_orig = str; g_lbl_last[0] = 0; lg("Radio inject: wheel label object %llx (string %llx)", (unsigned long long)obj, (unsigned long long)str);
+    }
     /* radio on (any station, like the game's stations) held 0.5 s, and a song name from the player */
     uint64_t ro = 0; uint8_t on = 0; char song[128] = {0}, t[RI_LBL_N], now[RI_LBL_N];
     rc_rd(g_base + 0xDCEC6C0u, &ro, 8); if (ro) rc_rd(ro + 0x1008, &on, 1);
@@ -1742,8 +1757,8 @@ static void ri_label(void) {
     if (g_lbl_on && song[0]) {                     /* vi-ytm: laid out like the game's skippable stations (Worldwide FM):
                                                       L2 -- change song -- R2 / station / song / artist */
         lbl_cut(song, 90); lbl_cut(art, 90);
-        snprintf(t, sizeof t, "%s~n~%s%s%s~n~~INPUT_SCRIPT_LT~   Cambiar canci\xc3\xb3n   ~INPUT_SCRIPT_RT~",
-                 stn, song, art[0] ? "~n~" : "", art);
+        snprintf(t, sizeof t, "%s~n~%s%s%s~n~~INPUT_SCRIPT_LT~   %s   ~INPUT_SCRIPT_RT~",
+                 stn, song, art[0] ? "~n~" : "", art, L("Cambiar canci\xc3\xb3n", "Change song"));   /* lang.h (radio_game.c) */
     } else snprintf(t, sizeof t, "%s", stn);
     size_t l = strlen(g_lbl_last) + 1;                 /* the bss clear or the capture cave wrote over our text: again */
     if (mine && g_lbl_last[0] && (rc_rd(str, now, l) || memcmp(now, g_lbl_last, l))) g_lbl_last[0] = 0;
@@ -1835,13 +1850,15 @@ static struct {
     uint64_t entry, ring, neighbour, list; char done_for[RI_LBL_N];   /* list = the wheel's own value, copied */
 } g_lv;
 static void lv_reset(void) { memset(&g_lv, 0, sizeof g_lv); g_lv_cfg = -1; g_lv_off = 0; g_lv_req = 0; g_lv_prev[0] = 0; }
+/* vi-ytm: OFF, always (console 2026-12-04). The hop writes the game's queued-script-event ring and count without the
+   manager's lock (+0x10) while the dispatcher pops it on the game thread, and lets the neighbour station play our song
+   with its song line hidden. Song changes back to back (R2 x12 with the wheel open) stacked hops: stations playing
+   another station's music, names swapped, then the game crashed (payload.log ended mid-hop). The label is rebuilt by
+   the game on the next wheel view instead; the music changes at once either way. */
 static int lv_cfg(void) {
     if (g_lv_cfg >= 0) return g_lv_cfg;
     g_lv_cfg = 0;
-    FILE *f = fopen(RADIO_DIR "/radio.txt", "r"); char l[128];
-    g_lv_cfg = 1;
-    if (f) { while (fgets(l, sizeof l, f)) if (!strncmp(l, "live_label=", 11)) g_lv_cfg = atoi(l + 11) != 0; fclose(f); }
-    lg("Radio live label: %s (radio.txt live_label=%d)", g_lv_cfg ? "on" : "off", g_lv_cfg);
+    lg("Radio live label: off (the wheel text updates on the next view)");
     return g_lv_cfg;
 }
 /* the label listener's queue entry; 0 = not found / not sane */

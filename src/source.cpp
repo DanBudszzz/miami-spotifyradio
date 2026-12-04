@@ -1,4 +1,5 @@
 #include "source.h"
+#include "lang.h"
 #include "account.h"
 #include "yt/innertube.hpp"
 #include "yt/decipher.hpp"
@@ -20,7 +21,7 @@ std::string source_id(const std::string &v,const std::string &key){
 static std::string artist_name(std::string a){static const char *const tails[]={" - Topic","VEVO"};for(const char*t:tails){size_t n=strlen(t);if(a.size()>n&&a.compare(a.size()-n,n,t)==0)a.erase(a.size()-n);}while(!a.empty()&&a.back()==' ')a.pop_back();return a;}
 bool source_playlist(const std::string &v,std::string &name,std::string &error,const std::function<bool(const std::vector<Track>&)> &page){
  name.clear();std::string id=source_id(v,"list");
- if(id.empty()){id=source_id(v,"v");if(id.size()==11){page({{id,id,{}}});return true;}error="Enlace de playlist o cancion de YouTube no valido";return false;}
+ if(id.empty()){id=source_id(v,"v");if(id.size()==11){page({{id,id,{}}});return true;}error=L("Enlace de playlist o cancion de YouTube no valido","Not a valid YouTube playlist or song link");return false;}
  std::string token=account_token();
  if(!token.empty()){std::string e;if(account_playlist(token,id,name,e,page))return true;yt::log::line("playlist %s through the account failed (%s): anonymous",id.c_str(),e.c_str());}
  name=public_playlist_name(id);
@@ -32,7 +33,7 @@ bool source_playlist(const std::string &v,std::string &name,std::string &error,c
   if(tracks.size()>before&&!page(tracks))return true;
   token2=fp.continuation;if(token2.empty()||!tokens.insert(token2).second||tracks.size()>=1000)break;
  }
- if(tracks.empty()){error="La playlist esta vacia, es privada o YouTube no la entrego";return false;}return true;
+ if(tracks.empty()){error=L("La playlist esta vacia, es privada o YouTube no la entrego","The playlist is empty, private, or YouTube did not return it");return false;}return true;
 }
 struct Transfer{Song *song;const std::atomic<unsigned>*generation;unsigned expected;};
 static size_t collect(char *p,size_t a,size_t b,void *opaque){auto&t=*(Transfer*)opaque;size_t n=a*b;if(t.generation->load()!=t.expected||n>32*1024*1024-t.song->bytes.size())return 0;t.song->bytes.insert(t.song->bytes.end(),p,p+n);return n;}

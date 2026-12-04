@@ -1,4 +1,5 @@
 /* Radio-only adapter. Upstream patch groups are compiled but only gCRG is applied. */
+#include "lang.h"
 #define main vipatch_original_main_unused
 #include "../vendor/vipatch/vipatch.c"
 #undef main
@@ -108,6 +109,9 @@ void *radio_game_run(void *unused){
      if(!ready)supported=0;
     }else if(own==0||++tries>40){lg("radio-only attach: own block not available (%d): radio off this launch",own);supported=0;}
    }
+   /* a payload replaced or a game state left mid-hop by an older build: the hop station's song line back (the station
+      bitmap is rewritten from zero by rbm_sync: only Custom plays our song) */
+   if(ready){uint64_t z=0;phys_rw(g_base+RI_BLANK_HOP,&z,8,1);}
    radio_attached=ready;name_ready=ready?name_install():0;
    pthread_mutex_unlock(&radio_mutex);
   }

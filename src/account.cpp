@@ -3,6 +3,7 @@
 // tvBrowseRenderer trees of tileRenderer objects, read here by walking the tree (no fixed path, so layout changes around
 // the tiles do not break it).
 #include "account.h"
+#include "lang.h"
 #include "yt/auth.hpp"
 #include "yt/http.hpp"
 #include "yt/log.hpp"
@@ -22,7 +23,7 @@ std::mutex am;                      // the Auth object and the access token (net
 std::mutex m;                       // the visible state below (never held across a network call)
 std::unique_ptr<yt::Auth> auth;bool in=false;
 std::string access;std::chrono::steady_clock::time_point access_t;
-std::string state="Sin sesión",code,url,error;unsigned flow=0;   // flow: generation of the running device flow
+std::string state,code,url,error;unsigned flow=0;   // flow: generation of the running device flow
 
 std::string esc(const std::string &s){std::string o;for(unsigned char c:s){if(c=='"'||c=='\\'){o+='\\';o+=(char)c;}else if(c<32){char b[8];snprintf(b,sizeof b,"\\u%04x",c);o+=b;}else o+=(char)c;}return o;}
 std::string text(yyjson_val *v){
@@ -43,12 +44,12 @@ std::string first_continuation(yyjson_val *root){
  return {};
 }
 yt::http::Response tv_browse(const std::string &token,const std::string &field,const std::string &value){
- std::string body="{\"context\":{\"client\":{\"clientName\":\"TVHTML5\",\"clientVersion\":\"7.20260707.07.00\",\"hl\":\"es\",\"gl\":\"ES\","
+ std::string body="{\"context\":{\"client\":{\"clientName\":\"TVHTML5\",\"clientVersion\":\"7.20260707.07.00\",\"hl\":\""+std::string(L("es","en"))+"\",\"gl\":\"ES\","
                   "\"deviceMake\":\"Sony\",\"deviceModel\":\"PS5\"}},\""+field+"\":\""+esc(value)+"\"}";
  return yt::http::post_json(kBrowse,{{"Content-Type","application/json"},{"User-Agent",kTvUa},{"Authorization","Bearer "+token}},body,15);
 }
 yt::http::Response tv_next(const std::string &token,const std::string &playlist,const std::string &params){
- std::string body="{\"context\":{\"client\":{\"clientName\":\"TVHTML5\",\"clientVersion\":\"7.20260707.07.00\",\"hl\":\"es\",\"gl\":\"ES\","
+ std::string body="{\"context\":{\"client\":{\"clientName\":\"TVHTML5\",\"clientVersion\":\"7.20260707.07.00\",\"hl\":\""+std::string(L("es","en"))+"\",\"gl\":\"ES\","
                   "\"deviceMake\":\"Sony\",\"deviceModel\":\"PS5\"}},\"playlistId\":\""+esc(playlist)+"\""+(params.empty()?"":",\"params\":\""+esc(params)+"\"")+"}";
  return yt::http::post_json("https://www.youtube.com/youtubei/v1/next?key=AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8&prettyPrint=false",
                             {{"Content-Type","application/json"},{"User-Agent",kTvUa},{"Authorization","Bearer "+token}},body,15);
@@ -86,37 +87,37 @@ void tiles_to_playlists(yyjson_val *root,std::vector<AccountPlaylist> &out,std::
 }
 } // namespace
 
-void account_init(const std::string &token_path){std::lock_guard<std::mutex> a(am);std::lock_guard<std::mutex> l(m);auth=std::make_unique<yt::Auth>(token_path);in=auth->signed_in();state=in?"Sesión iniciada":"Sin sesión";}
+void account_init(const std::string &token_path){std::lock_guard<std::mutex> a(am);std::lock_guard<std::mutex> l(m);auth=std::make_unique<yt::Auth>(token_path);in=auth->signed_in();state=in?L("Sesión iniciada","Signed in"):L("Sin sesión","Signed out");}
 std::string account_json(){
 
  std::lock_guard<std::mutex> l(m);
  return "{\"signed_in\":"+std::string(in?"true":"false")+",\"state\":\""+esc(state)+"\",\"code\":\""+esc(code)+"\",\"url\":\""+esc(url)+"\",\"error\":\""+esc(error)+"\"}";
 }
 void account_login(){
- unsigned mine;{std::lock_guard<std::mutex> l(m);mine=++flow;code.clear();url.clear();error.clear();state="Pidiendo un código a Google";}
+ unsigned mine;{std::lock_guard<std::mutex> l(m);mine=++flow;code.clear();url.clear();error.clear();state=L("Pidiendo un código a Google","Asking Google for a code");}
  std::thread([mine]{
   yt::DeviceCode dc;{std::lock_guard<std::mutex> a(am);if(!auth)return;dc=auth->begin();}
   {std::lock_guard<std::mutex> l(m);if(flow!=mine)return;
-   if(!dc.ok()){error=dc.error;state="No se pudo pedir el código";return;}code=dc.user_code;url=dc.verification_url;state="Introduce el código";}
+   if(!dc.ok()){error=dc.error;state=L("No se pudo pedir el código","Could not get a code");return;}code=dc.user_code;url=dc.verification_url;state=L("Introduce el código","Enter the code");}
   for(int i=0;i<200;i++){
    std::this_thread::sleep_for(std::chrono::seconds(dc.interval_s>0?dc.interval_s:5));
    {std::lock_guard<std::mutex> l(m);if(flow!=mine)return;}
    std::string err;yt::Poll p;{std::lock_guard<std::mutex> a(am);p=auth->poll(dc,&err);if(p==yt::Poll::done){access=auth->access_token();access_t=std::chrono::steady_clock::now();}}
    std::lock_guard<std::mutex> l(m);if(flow!=mine)return;
    if(p==yt::Poll::slow_down)dc.interval_s+=5;
-   else if(p==yt::Poll::done){in=true;code.clear();url.clear();state="Sesión iniciada";yt::log::line("account: signed in");return;}
-   else if(p==yt::Poll::denied){code.clear();state="Acceso denegado";return;}
-   else if(p==yt::Poll::expired){code.clear();state="El código caducó: pide otro";return;}
-   else if(p==yt::Poll::failed){code.clear();error=err;state="No se pudo iniciar sesión";return;}
+   else if(p==yt::Poll::done){in=true;code.clear();url.clear();state=L("Sesión iniciada","Signed in");yt::log::line("account: signed in");return;}
+   else if(p==yt::Poll::denied){code.clear();state=L("Acceso denegado","Access denied");return;}
+   else if(p==yt::Poll::expired){code.clear();state=L("El código caducó: pide otro","The code expired: ask for a new one");return;}
+   else if(p==yt::Poll::failed){code.clear();error=err;state=L("No se pudo iniciar sesión","Could not sign in");return;}
   }
-  std::lock_guard<std::mutex> l(m);if(flow==mine){code.clear();state="El código caducó: pide otro";}
+  std::lock_guard<std::mutex> l(m);if(flow==mine){code.clear();state=L("El código caducó: pide otro","The code expired: ask for a new one");}
  }).detach();
 }
 // forgets the account on the console only: no revoke at Google, because the grant belongs to the "YouTube on TV" client
 // and revoking it could also sign the user's TVs out
 void account_logout(){
  {std::lock_guard<std::mutex> a(am);if(auth)auth->sign_out();access.clear();}
- {std::lock_guard<std::mutex> l(m);flow++;in=false;code.clear();url.clear();error.clear();state="Sin sesión";}
+ {std::lock_guard<std::mutex> l(m);flow++;in=false;code.clear();url.clear();error.clear();state=L("Sin sesión","Signed out");}
  yt::log::line("account: signed out on the console");
 }
 std::string account_token(){
@@ -125,15 +126,15 @@ std::string account_token(){
  std::string err;bool ok=auth->refresh(&err),still=auth->signed_in();
  if(ok){access=auth->access_token();access_t=std::chrono::steady_clock::now();}else access.clear();
  std::lock_guard<std::mutex> l(m);in=still;
- if(!ok){error=err;state=still?"No se pudo renovar la sesión":"La sesión caducó: vuelve a iniciarla";yt::log::line("account: refresh failed: %s",err.c_str());return {};}
- error.clear();state="Sesión iniciada";return access;
+ if(!ok){error=err;state=still?L("No se pudo renovar la sesión","Could not renew the session"):L("La sesión caducó: vuelve a iniciarla","The session expired: sign in again");yt::log::line("account: refresh failed: %s",err.c_str());return {};}
+ error.clear();state=L("Sesión iniciada","Signed in");return access;
 }
 std::vector<AccountPlaylist> account_playlists(std::string &err){
  std::vector<AccountPlaylist> out;std::set<std::string> seen;std::string token=account_token();
- if(token.empty()){err="Sin sesión";return out;}
+ if(token.empty()){err=L("Sin sesión","Signed out");return out;}
  for(const char *id:{"FEmusic_liked_playlists","FEplaylist_aggregation"}){
   auto r=tv_browse(token,"browseId",id);
-  if(!r.http_ok()){if(out.empty())err="YouTube respondió "+std::to_string(r.status)+(r.error.empty()?"":" ("+r.error+")");continue;}
+  if(!r.http_ok()){if(out.empty())err=std::string(L("YouTube respondió ","YouTube answered "))+std::to_string(r.status)+(r.error.empty()?"":" ("+r.error+")");continue;}
   yyjson_doc *d=yyjson_read(r.body.data(),r.body.size(),0);if(!d)continue;tiles_to_playlists(yyjson_doc_get_root(d),out,seen);yyjson_doc_free(d);
  }
  if(!out.empty())err.clear();return out;
@@ -143,8 +144,8 @@ bool account_playlist(const std::string &token,const std::string &id,std::string
  for(int i=0;i<120&&tracks.size()<1500;i++){
   auto r=cont.empty()?tv_browse(token,"browseId","VL"+id):tv_browse(token,"continuation",cont);
   if(!r.http_ok()){if(i==0){if(id.rfind("RD",0)==0&&mix_queue(token,id,tracks)){page(tracks);return true;}
-    err="YouTube respondió "+std::to_string(r.status)+(r.error.empty()?"":" ("+r.error+")");return false;}break;}
-  yyjson_doc *d=yyjson_read(r.body.data(),r.body.size(),0);if(!d){if(i==0){err="Respuesta de YouTube no válida";return false;}break;}
+    err=std::string(L("YouTube respondió ","YouTube answered "))+std::to_string(r.status)+(r.error.empty()?"":" ("+r.error+")");return false;}break;}
+  yyjson_doc *d=yyjson_read(r.body.data(),r.body.size(),0);if(!d){if(i==0){err=L("Respuesta de YouTube no válida","Invalid answer from YouTube");return false;}break;}
   yyjson_val *root=yyjson_doc_get_root(d);
   if(i==0){std::vector<yyjson_val*> md;collect(root,"entityMetadataRenderer",md);if(!md.empty())name=text(yyjson_obj_get(md[0],"title"));}
   std::vector<yyjson_val*> tiles;collect(root,"tileRenderer",tiles);size_t before=tracks.size();
@@ -152,14 +153,14 @@ bool account_playlist(const std::string &token,const std::string &id,std::string
    Track tr=tile_track(t);if(tr.id.empty()||!seen.insert(tr.id).second)continue;tracks.push_back(tr);
   }
   cont=first_continuation(root);yyjson_doc_free(d);
-  if(i==0&&tracks.empty()){err="La playlist está vacía o YouTube no la entregó";return false;}
+  if(i==0&&tracks.empty()){err=L("La playlist está vacía o YouTube no la entregó","The playlist is empty or YouTube did not return it");return false;}
   if(tracks.size()>before&&!page(tracks))return true;
   if(cont.empty()||!conts.insert(cont).second)break;
  }
  return true;
 }
 std::string public_playlist_name(const std::string &id){
- std::string body="{\"context\":{\"client\":{\"clientName\":\"WEB\",\"clientVersion\":\"2.20260114.08.00\",\"hl\":\"es\",\"gl\":\"ES\"}},\"browseId\":\"VL"+esc(id)+"\"}";
+ std::string body="{\"context\":{\"client\":{\"clientName\":\"WEB\",\"clientVersion\":\"2.20260114.08.00\",\"hl\":\""+std::string(L("es","en"))+"\",\"gl\":\"ES\"}},\"browseId\":\"VL"+esc(id)+"\"}";
  auto r=yt::http::post_json(kBrowse,{{"Content-Type","application/json"},{"User-Agent",kWebUa}},body,10);
  if(!r.http_ok())return {};
  yyjson_doc *d=yyjson_read(r.body.data(),r.body.size(),0);if(!d)return {};
