@@ -1,6 +1,6 @@
 #pragma once
 // The settings page. Its texts follow the console's language ("lang" in /api/status: es or en).
-static const char WEB_UI[]=R"HTML(<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1a12"><title>Miami SpotifyRadio</title>
+static const char WEB_UI[]=R"HTML(<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1a12"><title>Miami SpotifyRadio</title>
 <style>
 :root{--card:rgba(10,32,22,.72);--card2:rgba(6,24,16,.66);--line:rgba(30,215,96,.20);--text:#eafff3;--mute:#9fd3b5;--acc:#1ed760;--acc2:#0fa84a;--warn:#ffcc66;--err:#ff9c9c;--ok:#5ef2c0;--glass:blur(18px) saturate(1.3)}
 *{box-sizing:border-box}html,body{margin:0}html{background:#06140d}
@@ -59,7 +59,7 @@ a{color:var(--acc)}
 #toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 </style>
 <div class="wrap">
-<header><img class="logo" src="/logo.png" alt=""><div><h1>Miami SpotifyRadio</h1><small id="sub">Spotify en la radio del juego</small></div><span class="pill" id="pill"><i class="dot"></i><span id="pillText">…</span></span></header>
+<header><img class="logo" src="/logo.png" alt=""><div><h1>Miami SpotifyRadio</h1><small id="sub">Spotify in the game radio</small></div><button class="link" id="langBtn" title="Language / Idioma">Español</button><span class="pill" id="pill"><i class="dot"></i><span id="pillText">…</span></span></header>
 
 <section class="card hidden" id="setup">
   <h2 data-i18n="setupTitle">Primero, una app de Spotify</h2>
@@ -69,7 +69,7 @@ a{color:var(--acc)}
     <div class="step"><i class="n">2</i><div><span data-i18n="setup2">En Redirect URIs añade exactamente:</span> <span class="mono">http://127.0.0.1:9201/callback</span></div></div>
     <div class="step"><i class="n">3</i><div data-i18n="setup3">Marca Web API, guarda, y copia el Client ID aquí.</div></div>
   </div>
-  <input type="text" id="clientId" placeholder="Client ID (32 caracteres)" autocomplete="off" spellcheck="false">
+  <input type="text" id="clientId" placeholder="Client ID (32 characters)" data-i18n-ph="clientPh" autocomplete="off" spellcheck="false">
   <p style="margin:12px 0 0"><button class="primary" id="saveClient" data-i18n="save">Guardar</button></p>
   <p class="err" id="setupErr"></p>
 </section>
@@ -84,9 +84,9 @@ a{color:var(--acc)}
     <div class="state" id="state"></div>
     <div class="err" id="err"></div>
     <div class="controls">
-      <button class="ib" data-action="prev" title="Anterior"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
-      <button class="ib big" id="bPlay" title="Play/pausa"><svg viewBox="0 0 24 24" id="playIcon"><path d="M8 5v14l11-7z"/></svg></button>
-      <button class="ib" data-action="next" title="Siguiente"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
+      <button class="ib" data-action="prev" title="Previous" data-i18n-title="prev"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
+      <button class="ib big" id="bPlay" title="Play/pause" data-i18n-title="playPause"><svg viewBox="0 0 24 24" id="playIcon"><path d="M8 5v14l11-7z"/></svg></button>
+      <button class="ib" data-action="next" title="Next" data-i18n-title="next"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
       <label class="vol"><span data-i18n="volume">Volumen</span><input type="range" id="volume" min="0" max="200" step="5"></label>
     </div>
   </div>
@@ -110,7 +110,7 @@ a{color:var(--acc)}
 <section class="card" id="pl"><div class="grid" id="playlists"></div><p class="note" id="plState"></p></section>
 
 <section class="card hidden" id="find">
-  <input type="search" id="q" placeholder="Canción o artista" autocomplete="off">
+  <input type="search" id="q" placeholder="Song or artist" data-i18n-ph="qPh" autocomplete="off">
   <p class="note" id="findState" style="margin:8px 0 0"></p>
   <ul class="songs" id="songs"></ul>
 </section>
@@ -124,7 +124,7 @@ a{color:var(--acc)}
     <dt data-i18n="castFormat">Formato</dt><dd id="castFormat">—</dd>
     <dt data-i18n="castFrames">Audio recibido</dt><dd id="castFrames">—</dd>
     <dt data-i18n="castDrop">Descartado</dt><dd id="castDrop">—</dd>
-    <dt>Puerto</dt><dd class="mono">9100/tcp</dd>
+    <dt data-i18n="port">Port</dt><dd class="mono">9100/tcp</dd>
   </dl>
   <div class="steps" style="margin-top:16px">
     <div class="step"><i class="n">1</i><div data-i18n="phone1">Abre Spotify en el móvil, pon una canción y dale al play.</div></div>
@@ -137,8 +137,8 @@ a{color:var(--acc)}
 <div id="toast"></div>
 <script>
 const T={
-es:{now:"Ahora en la radio",volume:"Volumen",connectTitle:"Conecta tu Spotify",connectSub:"Se abre el navegador de la consola para que entres en Spotify. La sesión se queda en la PS5 y se renueva sola.",connect:"Conectar con Spotify",pasteSummary:"Ya he entrado desde el móvil, tengo la dirección de vuelta",pasteHelp:"Pega aquí la dirección a la que te llevó Spotify (empieza por http://127.0.0.1:9201/callback). Solo se usa el código; se comprueba contra esta consola.",send:"Enviar",tabPl:"Mis playlists",tabFind:"Buscar",tabPhone:"Mi móvil",setupTitle:"Primero, una app de Spotify",setupSub:"Cada instalación usa su propia app gratuita de Spotify (la consola no puede guardar un secreto compartido). Se tarda un minuto y solo hay que hacerlo una vez.",setup1:"Entra en developer.spotify.com/dashboard y crea una app. Nombre libre, tipo «Web».",setup2:"En Redirect URIs añade exactamente:",setup3:"Marca Web API, guarda, y copia el Client ID aquí.",save:"Guardar",phoneTitle:"El móvil pone el audio",phoneSub:"Spotify ya no entrega las claves de audio a clientes no oficiales, así que la consola no puede descargar las canciones. Tu móvil las reproduce y manda el sonido por Wi-Fi: la radio del juego suena igual, y L2/R2 cambian de canción.",castState:"Conexión",castPeer:"Móvil",castFormat:"Formato",castFrames:"Audio recibido",castDrop:"Descartado",phone1:"Abre Spotify en el móvil, pon una canción y dale al play.",phone2:"Con «ps5-cast-sender» abierto (o tu emisor PCM), el audio llega a la consola.",phone3:"En el juego, coge un coche y elige la última emisora de la rueda.",phoneNote:"Las playlists y la búsqueda de esta página mandan el «play» a tu Spotify: si el móvil no tiene Spotify abierto, nada suena.",signedOut:"Sin cuenta",signedIn:"Conectado",waiting:"Esperando",paused:"En pausa",playing:"Reproduciendo",noPl:"No se pudieron cargar las playlists.",loading:"Cargando…",noResults:"Nada encontrado.",browser:"Se ha abierto el navegador en la consola. Si no lo ves, abre esta dirección:",copied:"Copiado",nowOn:"Suena",confirmOut:"¿Desconectar Spotify de esta consola?",off:"Desconectar",phoneReady:"Móvil conectado",phoneOff:"Sin móvil",frames:"{n} s de audio",premium:"Premium",free:"Cuenta gratuita (solo escuchar)",openPhone:"Abre Spotify en el móvil y dale al play para que suene en el juego."},
-en:{now:"Now on the radio",volume:"Volume",connectTitle:"Connect your Spotify",connectSub:"The console browser opens so you can sign in. The session stays on the PS5 and renews itself.",connect:"Connect with Spotify",pasteSummary:"I signed in on my phone and have the return address",pasteHelp:"Paste the address Spotify sent you to (it starts with http://127.0.0.1:9201/callback). Only the code is used, checked against this console.",send:"Send",tabPl:"My playlists",tabFind:"Search",tabPhone:"My phone",setupTitle:"First, a Spotify app",setupSub:"Every install uses its own free Spotify app (the console cannot keep a shared secret). It takes a minute, once.",setup1:"Open developer.spotify.com/dashboard and create an app. Any name, type Web.",setup2:"Under Redirect URIs add exactly:",setup3:"Tick Web API, save, and paste the Client ID here.",save:"Save",phoneTitle:"Your phone provides the audio",phoneSub:"Spotify no longer gives audio keys to third-party clients, so the console cannot fetch the songs. Your phone plays them and streams the sound over Wi-Fi: the in-game radio sounds the same, and L2/R2 change songs.",castState:"Link",castPeer:"Phone",castFormat:"Format",castFrames:"Audio received",castDrop:"Dropped",phone1:"Open Spotify on your phone, pick a song and press play.",phone2:"With ps5-cast-sender running (or your own PCM sender) the audio reaches the console.",phone3:"In the game, get in a car and pick the last station on the wheel.",phoneNote:"The playlists and search here tell your Spotify to play: if Spotify is not open on the phone, nothing sounds.",signedOut:"No account",signedIn:"Connected",waiting:"Waiting",paused:"Paused",playing:"Playing",noPl:"Could not load the playlists.",loading:"Loading…",noResults:"Nothing found.",browser:"The console browser has opened. If you do not see it, open this address:",copied:"Copied",nowOn:"Playing",confirmOut:"Disconnect Spotify from this console?",off:"Disconnect",phoneReady:"Phone connected",phoneOff:"No phone",frames:"{n} s of audio",premium:"Premium",free:"Free account (listening only)",openPhone:"Open Spotify on your phone and press play so it sounds in the game."}};
+es:{now:"Ahora en la radio",volume:"Volumen",connectTitle:"Conecta tu Spotify",connectSub:"Se abre el navegador de la consola para que entres en Spotify. La sesión se queda en la PS5 y se renueva sola.",connect:"Conectar con Spotify",pasteSummary:"Ya he entrado desde el móvil, tengo la dirección de vuelta",pasteHelp:"Pega aquí la dirección a la que te llevó Spotify (empieza por http://127.0.0.1:9201/callback). Solo se usa el código; se comprueba contra esta consola.",send:"Enviar",tabPl:"Mis playlists",tabFind:"Buscar",tabPhone:"Mi móvil",setupTitle:"Primero, una app de Spotify",setupSub:"Cada instalación usa su propia app gratuita de Spotify (la consola no puede guardar un secreto compartido). Se tarda un minuto y solo hay que hacerlo una vez.",setup1:"Entra en developer.spotify.com/dashboard y crea una app. Nombre libre, tipo «Web».",setup2:"En Redirect URIs añade exactamente:",setup3:"Marca Web API, guarda, y copia el Client ID aquí.",save:"Guardar",qPh:"Canción o artista",clientPh:"Client ID (32 caracteres)",prev:"Anterior",next:"Siguiente",playPause:"Reproducir o pausar",port:"Puerto",phoneTitle:"El móvil pone el audio",phoneSub:"Spotify ya no entrega las claves de audio a clientes no oficiales, así que la consola no puede descargar las canciones. Tu móvil las reproduce y manda el sonido por Wi-Fi: la radio del juego suena igual, y L2/R2 cambian de canción.",castState:"Conexión",castPeer:"Móvil",castFormat:"Formato",castFrames:"Audio recibido",castDrop:"Descartado",phone1:"Abre Spotify en el móvil, pon una canción y dale al play.",phone2:"Con «ps5-cast-sender» abierto (o tu emisor PCM), el audio llega a la consola.",phone3:"En el juego, coge un coche y elige la última emisora de la rueda.",phoneNote:"Las playlists y la búsqueda de esta página mandan el «play» a tu Spotify: si el móvil no tiene Spotify abierto, nada suena.",signedOut:"Sin cuenta",signedIn:"Conectado",waiting:"Esperando",paused:"En pausa",playing:"Reproduciendo",noPl:"No se pudieron cargar las playlists.",loading:"Cargando…",noResults:"Nada encontrado.",browser:"Se ha abierto el navegador en la consola. Si no lo ves, abre esta dirección:",copied:"Copiado",nowOn:"Suena",confirmOut:"¿Desconectar Spotify de esta consola?",off:"Desconectar",phoneReady:"Móvil conectado",phoneOff:"Sin móvil",frames:"{n} s de audio",premium:"Premium",free:"Cuenta gratuita (solo escuchar)",openPhone:"Abre Spotify en el móvil y dale al play para que suene en el juego."},
+en:{now:"Now on the radio",volume:"Volume",connectTitle:"Connect your Spotify",connectSub:"The console browser opens so you can sign in. The session stays on the PS5 and renews itself.",connect:"Connect with Spotify",pasteSummary:"I signed in on my phone and have the return address",pasteHelp:"Paste the address Spotify sent you to (it starts with http://127.0.0.1:9201/callback). Only the code is used, checked against this console.",send:"Send",tabPl:"My playlists",tabFind:"Search",tabPhone:"My phone",setupTitle:"First, a Spotify app",setupSub:"Every install uses its own free Spotify app (the console cannot keep a shared secret). It takes a minute, once.",setup1:"Open developer.spotify.com/dashboard and create an app. Any name, type Web.",setup2:"Under Redirect URIs add exactly:",setup3:"Tick Web API, save, and paste the Client ID here.",save:"Save",qPh:"Song or artist",clientPh:"Client ID (32 characters)",prev:"Previous",next:"Next",playPause:"Play or pause",port:"Port",phoneTitle:"Your phone provides the audio",phoneSub:"Spotify no longer gives audio keys to third-party clients, so the console cannot fetch the songs. Your phone plays them and streams the sound over Wi-Fi: the in-game radio sounds the same, and L2/R2 change songs.",castState:"Link",castPeer:"Phone",castFormat:"Format",castFrames:"Audio received",castDrop:"Dropped",phone1:"Open Spotify on your phone, pick a song and press play.",phone2:"With ps5-cast-sender running (or your own PCM sender) the audio reaches the console.",phone3:"In the game, get in a car and pick the last station on the wheel.",phoneNote:"The playlists and search here tell your Spotify to play: if Spotify is not open on the phone, nothing sounds.",signedOut:"No account",signedIn:"Connected",waiting:"Waiting",paused:"Paused",playing:"Playing",noPl:"Could not load the playlists.",loading:"Loading…",noResults:"Nothing found.",browser:"The console browser has opened. If you do not see it, open this address:",copied:"Copied",nowOn:"Playing",confirmOut:"Disconnect Spotify from this console?",off:"Disconnect",phoneReady:"Phone connected",phoneOff:"No phone",frames:"{n} s of audio",premium:"Premium",free:"Free account (listening only)",openPhone:"Open Spotify on your phone and press play so it sounds in the game."}};
 let LANG='en',S=null,loadedPl=false,tab='pl',findN=0;
 const $=id=>document.getElementById(id);
 const t=k=>(T[LANG]&&T[LANG][k])||T.en[k]||k;
@@ -149,9 +149,13 @@ function fmtFrames(n){return t('frames').replace('{n}',(n/48000).toFixed(1));}
 function applyLang(){
  document.documentElement.lang=LANG;
  document.querySelectorAll('[data-i18n]').forEach(e=>{const k=e.dataset.i18n;if(t(k))e.textContent=t(k);});
+ document.querySelectorAll('[data-i18n-ph]').forEach(e=>{e.placeholder=t(e.dataset.i18nPh);});
+ document.querySelectorAll('[data-i18n-title]').forEach(e=>{e.title=t(e.dataset.i18nTitle);});
  $('sub').textContent=LANG==='es'?'Spotify en la radio del juego':'Spotify in the game radio';
+ $('langBtn').textContent=LANG==='es'?'English':'Español';
 }
 $('saveClient').onclick=()=>post('/api/client_id',{client_id:$('clientId').value.trim()}).then(()=>{$('setup').classList.add('hidden');toast('OK');}).catch(e=>$('setupErr').textContent=e.message);
+$('langBtn').onclick=()=>{const next=LANG==='es'?'en':'es';post('/api/lang',{lang:next}).then(()=>{LANG=next;applyLang();}).catch(fail);};
 $('loginBtn').onclick=()=>post('/api/account/login').then(j=>{
   let n=$('loginNote');n.classList.remove('hidden');
   n.innerHTML=t('browser')+'<br><a class="mono" href="'+j.url+'" target="_blank" rel="noreferrer">'+j.url+'</a>';

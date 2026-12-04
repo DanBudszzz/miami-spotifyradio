@@ -18,7 +18,7 @@ and apply verbatim.
 | `src/pkce.c`, `src/sha256.c` | PKCE verifier/challenge and the URL helpers, split out so they can be tested on a PC. |
 | `src/radio_game.c` | Game integration, unchanged from upstream except the paths and the default station name. |
 | `src/homeapp.cpp` | Home-screen tile (`VSPR00001`) and the QR page. |
-| `src/lang.c` | The console's language (Spanish or English). |
+| `src/lang.c` | UI language: English by default, Spanish via the page switch (`/api/lang`, saved in `settings.json`). |
 | `vendor/vipatch` | VI-Patch 1.9.2's Custom radio code, adapted by upstream. |
 | `vendor/qrcodegen`, `vendor/yyjson` | QR generator and JSON parser. |
 | `src/platform` | mbedTLS overrides for the console and the kernel-CSPRNG entropy source. |

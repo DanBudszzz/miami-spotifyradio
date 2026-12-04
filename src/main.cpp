@@ -47,6 +47,7 @@ static const int CAST_PORT = 9100;
 
 static std::mutex mutex_;
 static std::string uri_, name_, state_, error_, title_, artist_, cover_;
+static std::string lang_ = "en";   /* page/notification language: "en" or "es" */
 static int volume_ = 100;
 static bool paused_ = true;
 static spotify_now now_;
@@ -91,7 +92,8 @@ static std::string url_decode(const std::string &s) {
 /* ---------------------------------------------------------------- settings */
 
 static void save_locked() {
-    std::string s = "{\"uri\":" + quote(uri_) + ",\"volume\":" + std::to_string(volume_) + ",\"name\":" + quote(name_) + "}";
+    std::string s = "{\"uri\":" + quote(uri_) + ",\"volume\":" + std::to_string(volume_) + ",\"name\":" + quote(name_) +
+                    ",\"lang\":" + quote(lang_) + "}";
     std::string path = std::string(ROOT) + "/settings.json";
     FILE *f = fopen((path + ".tmp").c_str(), "w");
     if (!f) return;
@@ -113,6 +115,9 @@ static void load_settings() {
     name_ = js(r, "name");
     auto *v = yyjson_obj_get(r, "volume");
     if (yyjson_is_int(v)) volume_ = std::max(0, std::min(200, (int)yyjson_get_int(v)));
+    std::string lang = js(r, "lang");
+    if (lang == "es" || lang == "auto") lang_ = lang;
+    ui_set_lang(lang_.c_str());
     yyjson_doc_free(d);
     radio_station_name(name_.empty() ? "Spotify" : name_.c_str());
 }
@@ -127,7 +132,7 @@ static void set_state(const std::string &s) {
 /* next/prev/pause/resume: Spotify's player API (Premium); a phone connected to the cast port is the fallback
    because the sender maps CMD:NEXT/PREV/TOGGLE to the system media keys. */
 static void action(const std::string &what, int value) {
-    char err[256];
+    char err[256] = "";
     if (what == "volume") {
         std::lock_guard<std::mutex> lock(mutex_);
         volume_ = std::max(0, std::min(200, value));
@@ -136,10 +141,15 @@ static void action(const std::string &what, int value) {
         return;
     }
     const char *api_action = what == "resume" ? "resume" : what.c_str();
-    if (spotify_signed_in() && spotify_action(api_action, value, err, sizeof err) == 0) {
-        if (what == "pause") { paused_ = true; set_state(L("En pausa", "Paused")); }
-        else if (what == "resume") { paused_ = false; set_state(L("Reproduciendo", "Playing")); }
-        return;
+    if (spotify_signed_in()) {
+        if (spotify_action(api_action, value, err, sizeof err) == 0) {
+            if (what == "pause") { paused_ = true; set_state(L("En pausa", "Paused")); }
+            else if (what == "resume") { paused_ = false; set_state(L("Reproduciendo", "Playing")); }
+            return;
+        }
+    } else {
+        snprintf(err, sizeof err, "%s", L("Conecta Spotify o el movil para controlar la reproduccion.",
+                                          "Connect Spotify or the phone to control playback."));
     }
     const char *cmd = what == "next" ? "CMD:NEXT" : what == "prev" ? "CMD:PREV" :
                       what == "pause" ? "CMD:PAUSE" : what == "resume" ? "CMD:PLAY" : nullptr;
@@ -189,7 +199,7 @@ static std::string status() {
     std::string s = "{\"pid\":" + std::to_string(getpid()) + ",\"state\":" + quote(state_) + ",\"title\":" + quote(title_) +
                     ",\"artist\":" + quote(artist_) + ",\"cover\":" + quote(cover_) + ",\"error\":" + quote(error_) +
                     ",\"uri\":" + quote(uri_) + ",\"name\":" + quote(name_) + ",\"volume\":" + std::to_string(volume_) +
-                    ",\"lang\":\"" + (ui_es() ? "es" : "en") + "\",\"paused\":" + (paused_ ? "true" : "false") +
+                    ",\"lang\":\"" + std::string(ui_lang()) + "\",\"paused\":" + (paused_ ? "true" : "false") +
                     ",\"account\":{\"configured\":" + (sp.configured ? "true" : "false") + ",\"signed_in\":" +
                     (sp.signed_in ? "true" : "false") + ",\"premium\":" + (sp.premium ? "true" : "false") + ",\"user\":" +
                     quote(sp.user) + ",\"product\":" + quote(sp.product) + ",\"state\":" + quote(sp.state) + ",\"error\":" +
@@ -259,7 +269,9 @@ static bool launch_browser(const std::string &url) {
 #ifdef __PROSPERO__
     int user = -1;
     int init = sceUserServiceInitialize(nullptr);
-    int ok = init == 0 && sceUserServiceGetForegroundUser(&user) == 0 && user >= 0 &&
+    /* 0x80960003: the system UI already initialised the service; that initialisation stays theirs. */
+    bool ready = init == 0 || (unsigned)init == 0x80960003u;
+    int ok = ready && sceUserServiceGetForegroundUser(&user) == 0 && user >= 0 &&
              sceSystemServiceLaunchWebBrowser(url.c_str(), nullptr) == 0;
     if (init == 0) sceUserServiceTerminate();
     LOG("browser: %s (%s)", ok ? "opened" : "failed", url.c_str());
@@ -405,6 +417,15 @@ static void handle(int fd) {
             out = "{\"ok\":true,\"opened\":" + std::string(opened ? "true" : "false") + ",\"url\":" + quote(url) + "}";
         } else
             out = "{\"error\":" + quote(err) + "}";
+    } else if (path == "/api/lang") {
+        std::string code = js(r, "lang");
+        if (code == "en" || code == "es" || code == "auto") {
+            std::lock_guard<std::mutex> lock(mutex_);
+            lang_ = code;
+            ui_set_lang(lang_.c_str());
+            save_locked();
+            valid = true;
+        }
     } else if (path == "/api/account/token") {
         char err[256] = "";
         valid = spotify_login_finish(js(r, "query").c_str(), err, sizeof err) == 0;
@@ -471,12 +492,19 @@ static void player() {
 static void cast_watch() {
     for (;;) {
         ingest_stats s = ingest_status();
+        bool signed_in = spotify_signed_in();  /* takes the spotify lock: do it before mutex_ */
         {
             std::lock_guard<std::mutex> lock(mutex_);
-            if (s.connected && s.last_rx_ms >= 0 && s.last_rx_ms < 1500 && !paused_)
-                state_ = L("Reproduciendo", "Playing");
-            else if (s.connected && s.last_rx_ms > 4000 && !paused_)
+            if (s.connected && s.last_rx_ms >= 0 && s.last_rx_ms < 1500) {
+                if (!paused_) state_ = L("Reproduciendo", "Playing");
+            } else if (s.connected && s.last_rx_ms > 4000) {
                 state_ = L("Esperando al movil", "Waiting for the phone");
+            } else if (!s.connected) {
+                if (!signed_in)
+                    state_ = L("Configura Spotify en la pagina", "Set up Spotify on the page");
+                else
+                    state_ = paused_ ? L("En pausa", "Paused") : L("Listo: conecta el movil", "Ready: connect the phone");
+            }
         }
         wait_ms(1000);
     }
