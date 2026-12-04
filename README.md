@@ -20,7 +20,7 @@ in-game result, without touching DRM.
 | | |
 |---|---|
 | 📻 **A station of its own** | Last station on the wheel, own icon, live title and artist, *L2 / R2* hint. |
-| 🔐 **Your Spotify account** | OAuth with PKCE. A browser window opens on the console, you sign in, done. The token stays on the PS5 and renews itself. |
+| 🔐 **Your Spotify account** | OAuth with PKCE. Scan the QR with your phone, approve, paste the address back. The token stays on the PS5 and renews itself. |
 | 📱 **QR for the phone** | The home-screen tile opens a page with a QR code and the address of the settings page. |
 | 📚 **Playlists and search** | Your playlists (private ones too) and liked songs from the Spotify Web API; search a song and it plays next. |
 | 🎮 **Controller shortcuts** | On the station, **L2 / R2** send next/previous to Spotify; a connected phone gets the same commands. |
@@ -68,8 +68,9 @@ While the app is in *Development mode*, only the Spotify accounts you add under 
 
 ## Using it
 
-1. **Connect Spotify** on the page. The console browser opens; sign in and approve. The token is stored at
-   `/data/vi-spr/auth.json` and never shown on the page.
+1. **Connect Spotify** on the page. It shows a QR and a link: open it on your phone, sign in and approve. The
+   browser then tries to reach `http://127.0.0.1:9201/callback` on the phone and fails — that is expected; copy
+   that address and paste it in the page. The token is stored at `/data/vi-spr/auth.json` and never shown.
 2. **Pick a playlist** or **search** a song. The page tells your Spotify to play it.
 3. **Start the phone sender** and press play. The audio reaches the console: gets in a car in the game and the
    last station on the wheel is the one playing.
@@ -99,7 +100,7 @@ duplicated to stereo if needed; the game's ring buffer takes it from there.
 | Problem | What to try |
 |---|---|
 | The station is not on the wheel | Game version must be 01.002.001. Get in a vehicle and open the wheel: it is the **last** station. |
-| Spotify never finishes the sign-in | The redirect URI in the Spotify app must be exactly `http://127.0.0.1:9201/callback`. If the console browser is awkward, sign in on the phone and paste the address it lands on into the page. |
+| Spotify never finishes the sign-in | The redirect URI in the Spotify app must be exactly `http://127.0.0.1:9201/callback`. Finish on the phone and paste the address it lands on into the page; the console browser is deliberately not used, because opening it takes the payload down with it. |
 | "Premium is needed to control playback" | Free accounts can play what you pick from the page, but not be remote-controlled. L2/R2 fall back to the phone sender. |
 | No sound, text updates | The Web API part works and the cast part does not: open the sender, check port 9100 and the console IP. |
 | Nothing happens on play | Spotify must be open and logged in on the phone; the page only sends commands to it. |

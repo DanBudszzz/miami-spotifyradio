@@ -32,15 +32,6 @@
 #include <thread>
 #include <vector>
 
-#ifdef __PROSPERO__
-extern "C" {
-int sceUserServiceInitialize(void *);
-int sceUserServiceTerminate(void);
-int sceUserServiceGetForegroundUser(int *);
-int sceSystemServiceLaunchWebBrowser(const char *, void *);
-}
-#endif
-
 static const char *ROOT = "/data/vi-spr";
 static const int HTTP_PORT = 9201;
 static const int CAST_PORT = 9100;
@@ -265,24 +256,6 @@ static void reply(int fd, int code, const char *type, const std::string &body, c
     send_all(fd, body);
 }
 
-static bool launch_browser(const std::string &url) {
-#ifdef __PROSPERO__
-    int user = -1;
-    int init = sceUserServiceInitialize(nullptr);
-    /* 0x80960003: the system UI already initialised the service; that initialisation stays theirs. */
-    bool ready = init == 0 || (unsigned)init == 0x80960003u;
-    int ok = ready && sceUserServiceGetForegroundUser(&user) == 0 && user >= 0 &&
-             sceSystemServiceLaunchWebBrowser(url.c_str(), nullptr) == 0;
-    if (init == 0) sceUserServiceTerminate();
-    LOG("browser: %s (%s)", ok ? "opened" : "failed", url.c_str());
-    return ok;
-#else
-    LOG("browser (host): %s", url.c_str());
-    fprintf(stderr, "OPEN: %s\n", url.c_str());
-    return true;
-#endif
-}
-
 /* The OAuth redirect lands here: finish the sign-in and show a page that can be closed. */
 static void callback_page(int fd, const std::string &query) {
     char err[300] = "";
@@ -331,6 +304,8 @@ static void handle(int fd) {
             reply(fd, 200, "text/html; charset=utf-8", app_page(lan_ip(), HTTP_PORT));
         else if (path.rfind("/callback", 0) == 0)
             callback_page(fd, path.size() > 9 ? path.substr(9) : "");
+        else if (path.rfind("/api/qr.svg?text=", 0) == 0)
+            reply(fd, 200, "image/svg+xml", qr_svg(url_decode(path.substr(17))), "no-store");
         else if (path == "/api/status")
             reply(fd, 200, "application/json; charset=utf-8", status());
         else if (path.rfind("/api/search?q=", 0) == 0) {
@@ -413,8 +388,7 @@ static void handle(int fd) {
         char url[1200], err[256] = "";
         if (spotify_login_url(url, sizeof url, err, sizeof err) == 0) {
             valid = true;
-            bool opened = launch_browser(url);
-            out = "{\"ok\":true,\"opened\":" + std::string(opened ? "true" : "false") + ",\"url\":" + quote(url) + "}";
+            out = "{\"ok\":true,\"url\":" + quote(url) + "}";
         } else
             out = "{\"error\":" + quote(err) + "}";
     } else if (path == "/api/lang") {
