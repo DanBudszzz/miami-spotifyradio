@@ -69,9 +69,9 @@ std::string qr_svg(const std::string &text) {
 
 // the page the tile opens (console browser, TV distance): QR + address, in the console's language
 std::string app_page(const std::string &ip, int port) {
-    std::string url = ip.empty() ? std::string(L("http://IP-de-la-PS5:", "http://PS5-IP:")) + std::to_string(port) : "http://" + ip + ":" + std::to_string(port);
+    std::string url = ip.empty() ? std::string(L("http://PS5-IP:")) + std::to_string(port) : "http://" + ip + ":" + std::to_string(port);
     std::string svg = ip.empty() ? "" : qr_svg(url + "/");
-    std::string h = std::string("<!doctype html><html lang=\"") + L("es", "en") + "\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Miami SpotifyRadio</title><style>"
+    std::string h = std::string("<!doctype html><html lang=\"") + L("en") + "\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Miami SpotifyRadio</title><style>"
         "*{box-sizing:border-box}html{background:#9a7fd6}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;color:#fff4f8;font:22px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}"
         "body:before{content:'';position:fixed;inset:0;z-index:-2;background:#b58ad8 url(/bg.jpg) center bottom/cover no-repeat}"
         "body:after{content:'';position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(59,20,107,.3),rgba(59,20,107,.06) 45%,rgba(59,20,107,.14))}"
@@ -85,11 +85,11 @@ std::string app_page(const std::string &ip, int port) {
         "</style><div class=\"box\">";
     if (!svg.empty()) h += "<div class=\"qr\">" + svg + "</div>";
     h += std::string("<div><div class=\"logo\"><img src=\"/logo.png\" alt=\"\"><div><h1>") + "Miami SpotifyRadio" + "</h1></div></div><p class=\"sub\">" +
-         L("Configura la emisora de Miami Simulator desde tu móvil o tu ordenador.", "Set up the Miami Simulator station from your phone or computer.") + "</p>";
-    if (!svg.empty()) h += std::string("<div class=\"step\"><i class=\"n\">1</i><div>") + L("Escanea el código QR con la cámara del móvil.", "Scan the QR code with your phone's camera.") + "</div></div>";
+         L("Set up the Miami Simulator station from your phone or computer.") + "</p>";
+    if (!svg.empty()) h += std::string("<div class=\"step\"><i class=\"n\">1</i><div>") + L("Scan the QR code with your phone's camera.") + "</div></div>";
     h += std::string("<div class=\"step\"><i class=\"n\">") + (svg.empty() ? "1" : "2") + "</i><div>" +
-         L("O escribe esta dirección en el navegador de tu ordenador:", "Or type this address in your computer's browser:") + "<br><span class=\"url\">" + url + "</span></div></div>" +
-         "<p class=\"note\">" + L("El móvil o el ordenador tienen que estar en la misma red Wi-Fi que la PS5.", "Your phone or computer must be on the same Wi-Fi network as the PS5.") + "</p>" +
-         "<a class=\"btn\" href=\"/\">" + L("Configurar aquí, en la consola", "Set it up here, on the console") + "</a></div></div></html>";
+         L("Or type this address in your computer's browser:") + "<br><span class=\"url\">" + url + "</span></div></div>" +
+         "<p class=\"note\">" + L("Your phone or computer must be on the same Wi-Fi network as the PS5.") + "</p>" +
+         "<a class=\"btn\" href=\"/\">" + L("Set it up here, on the console") + "</a></div></div></html>";
     return h;
 }

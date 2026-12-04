@@ -10,7 +10,7 @@ and apply verbatim.
 | Path | What it is |
 |---|---|
 | `src/main.cpp` | Service: HTTP server (9201), Spotify actions, phone-cast status, settings, notifications, home app. |
-| `src/web_ui.h` | The settings page (HTML, CSS and JS in one string, English and Spanish). |
+| `src/web_ui.h` | The settings page (HTML, CSS and JS in one string, English). |
 | `src/spotify.c` | OAuth 2.0 + PKCE, token refresh, and the Web API calls (me, playlists, search, player, devices). |
 | `src/http.c`, `src/tls.c` | HTTPS for the API: blocking mbedTLS client, one request per connection, chunked replies decoded. |
 | `src/ingest.c` | TCP 9100: raw or `SPR1`-framed PCM from the phone, converted and pushed into the game radio. |
@@ -18,7 +18,7 @@ and apply verbatim.
 | `src/pkce.c`, `src/sha256.c` | PKCE verifier/challenge and the URL helpers, split out so they can be tested on a PC. |
 | `src/radio_game.c` | Game integration, unchanged from upstream except the paths and the default station name. |
 | `src/homeapp.cpp` | Home-screen tile (`VSPR00001`) and the QR page. |
-| `src/lang.c` | UI language: English by default, Spanish via the page switch (`/api/lang`, saved in `settings.json`). |
+| `src/lang.c` | UI strings: English only (`L()` keeps a single seam if translations return). |
 | `vendor/vipatch` | VI-Patch 1.9.2's Custom radio code, adapted by upstream. |
 | `vendor/qrcodegen`, `vendor/yyjson` | QR generator and JSON parser. |
 | `src/platform` | mbedTLS overrides for the console and the kernel-CSPRNG entropy source. |

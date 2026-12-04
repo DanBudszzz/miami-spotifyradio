@@ -1757,7 +1757,7 @@ static void ri_label(void) {
                                                       L2 -- change song -- R2 / station / song / artist */
         lbl_cut(song, 90); lbl_cut(art, 90);
         snprintf(t, sizeof t, "%s~n~%s%s%s~n~~INPUT_SCRIPT_LT~   %s   ~INPUT_SCRIPT_RT~",
-                 stn, song, art[0] ? "~n~" : "", art, L("Cambiar canci\xc3\xb3n", "Change song"));   /* lang.h (radio_game.c) */
+                 stn, song, art[0] ? "~n~" : "", art, L("Change song"));   /* lang.h (radio_game.c) */
     } else snprintf(t, sizeof t, "%s", stn);
     size_t l = strlen(g_lbl_last) + 1;                 /* the bss clear or the capture cave wrote over our text: again */
     if (mine && g_lbl_last[0] && (rc_rd(str, now, l) || memcmp(now, g_lbl_last, l))) g_lbl_last[0] = 0;

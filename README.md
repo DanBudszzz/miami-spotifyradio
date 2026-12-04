@@ -25,7 +25,7 @@ in-game result, without touching DRM.
 | 📚 **Playlists and search** | Your playlists (private ones too) and liked songs from the Spotify Web API; search a song and it plays next. |
 | 🎮 **Controller shortcuts** | On the station, **L2 / R2** send next/previous to Spotify; a connected phone gets the same commands. |
 | 🔊 **Phone-cast audio** | Your phone streams 48 kHz stereo PCM over Wi-Fi; the payload mixes it into the game's radio. Also accepts 44.1 kHz and mono. |
-| 🌐 **English and Spanish** | English by default; one click on the page switches it (and the notifications) to Spanish. |
+| 🌐 **English interface** | The page, notifications and wheel texts are in English. |
 
 ## Requirements
 

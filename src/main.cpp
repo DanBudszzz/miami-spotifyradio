@@ -38,13 +38,15 @@ static const int CAST_PORT = 9100;
 
 static std::mutex mutex_;
 static std::string uri_, name_, state_, error_, title_, artist_, cover_;
-static std::string lang_ = "en";   /* page/notification language: "en" or "es" */
 static int volume_ = 100;
 static bool paused_ = true;
 static spotify_now now_;
 static std::atomic<unsigned> device_retry{0};
 
 static void wait_ms(int ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
+static int64_t now_ms() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
 
 static std::string quote(const std::string &s) {
     std::string o = "\"";
@@ -83,8 +85,7 @@ static std::string url_decode(const std::string &s) {
 /* ---------------------------------------------------------------- settings */
 
 static void save_locked() {
-    std::string s = "{\"uri\":" + quote(uri_) + ",\"volume\":" + std::to_string(volume_) + ",\"name\":" + quote(name_) +
-                    ",\"lang\":" + quote(lang_) + "}";
+    std::string s = "{\"uri\":" + quote(uri_) + ",\"volume\":" + std::to_string(volume_) + ",\"name\":" + quote(name_) + "}";
     std::string path = std::string(ROOT) + "/settings.json";
     FILE *f = fopen((path + ".tmp").c_str(), "w");
     if (!f) return;
@@ -106,9 +107,6 @@ static void load_settings() {
     name_ = js(r, "name");
     auto *v = yyjson_obj_get(r, "volume");
     if (yyjson_is_int(v)) volume_ = std::max(0, std::min(200, (int)yyjson_get_int(v)));
-    std::string lang = js(r, "lang");
-    if (lang == "es" || lang == "auto") lang_ = lang;
-    ui_set_lang(lang_.c_str());
     yyjson_doc_free(d);
     radio_station_name(name_.empty() ? "Spotify" : name_.c_str());
 }
@@ -134,20 +132,19 @@ static void action(const std::string &what, int value) {
     const char *api_action = what == "resume" ? "resume" : what.c_str();
     if (spotify_signed_in()) {
         if (spotify_action(api_action, value, err, sizeof err) == 0) {
-            if (what == "pause") { paused_ = true; set_state(L("En pausa", "Paused")); }
-            else if (what == "resume") { paused_ = false; set_state(L("Reproduciendo", "Playing")); }
+            if (what == "pause") { paused_ = true; set_state(L("Paused")); }
+            else if (what == "resume") { paused_ = false; set_state(L("Playing")); }
             return;
         }
     } else {
-        snprintf(err, sizeof err, "%s", L("Conecta Spotify o el movil para controlar la reproduccion.",
-                                          "Connect Spotify or the phone to control playback."));
+        snprintf(err, sizeof err, "%s", L("Connect Spotify or the phone to control playback."));
     }
     const char *cmd = what == "next" ? "CMD:NEXT" : what == "prev" ? "CMD:PREV" :
                       what == "pause" ? "CMD:PAUSE" : what == "resume" ? "CMD:PLAY" : nullptr;
     if (cmd && ingest_send(cmd) == 0) {
         LOG("action %s: sent %s to the phone", what.c_str(), cmd);
-        if (what == "pause") { paused_ = true; set_state(L("En pausa", "Paused")); }
-        else if (what == "resume") { paused_ = false; set_state(L("Reproduciendo", "Playing")); }
+        if (what == "pause") { paused_ = true; set_state(L("Paused")); }
+        else if (what == "resume") { paused_ = false; set_state(L("Playing")); }
         return;
     }
     LOG("action %s failed: %s", what.c_str(), err);
@@ -158,7 +155,7 @@ static void action(const std::string &what, int value) {
 static void play_uri(const std::string &uri, const std::string &hint) {
     if (uri.rfind("spotify:", 0) != 0) {
         std::lock_guard<std::mutex> lock(mutex_);
-        error_ = L("Enlace de Spotify no valido", "Not a Spotify link");
+        error_ = L("Not a Spotify link");
         return;
     }
     char err[256];
@@ -177,7 +174,7 @@ static void play_uri(const std::string &uri, const std::string &hint) {
     }
     radio_station_name(name_.empty() ? "Spotify" : name_.c_str());
     paused_ = false;
-    set_state(L("Reproduciendo", "Playing"));
+    set_state(L("Playing"));
     LOG("play %s", uri.c_str());
 }
 
@@ -190,7 +187,7 @@ static std::string status() {
     std::string s = "{\"pid\":" + std::to_string(getpid()) + ",\"state\":" + quote(state_) + ",\"title\":" + quote(title_) +
                     ",\"artist\":" + quote(artist_) + ",\"cover\":" + quote(cover_) + ",\"error\":" + quote(error_) +
                     ",\"uri\":" + quote(uri_) + ",\"name\":" + quote(name_) + ",\"volume\":" + std::to_string(volume_) +
-                    ",\"lang\":\"" + std::string(ui_lang()) + "\",\"paused\":" + (paused_ ? "true" : "false") +
+                    ",\"lang\":\"en\",\"paused\":" + (paused_ ? "true" : "false") +
                     ",\"account\":{\"configured\":" + (sp.configured ? "true" : "false") + ",\"signed_in\":" +
                     (sp.signed_in ? "true" : "false") + ",\"premium\":" + (sp.premium ? "true" : "false") + ",\"user\":" +
                     quote(sp.user) + ",\"product\":" + quote(sp.product) + ",\"state\":" + quote(sp.state) + ",\"error\":" +
@@ -260,9 +257,8 @@ static void reply(int fd, int code, const char *type, const std::string &body, c
 static void callback_page(int fd, const std::string &query) {
     char err[300] = "";
     int ok = spotify_login_finish(query.c_str(), err, sizeof err) == 0;
-    std::string title = ok ? L("Listo", "Done") : L("No se pudo conectar", "Could not connect");
-    std::string msg = ok ? L("Spotify ya esta conectado. Puedes cerrar esta pagina y volver a la radio.",
-                             "Spotify is connected. You can close this page and go back to the radio.")
+    std::string title = ok ? L("Done") : L("Could not connect");
+    std::string msg = ok ? L("Spotify is connected. You can close this page and go back to the radio.")
                          : std::string(err);
     std::string html = "<!doctype html><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
                        "<title>Miami SpotifyRadio</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;"
@@ -304,6 +300,23 @@ static void handle(int fd) {
             reply(fd, 200, "text/html; charset=utf-8", app_page(lan_ip(), HTTP_PORT));
         else if (path.rfind("/callback", 0) == 0)
             callback_page(fd, path.size() > 9 ? path.substr(9) : "");
+        else if (path == "/log" || path == "/log/payload") {
+            const char *file = path == "/log" ? "/data/vi-spr/radio.log" : "/data/vi-spr/payload.log";
+            std::string body;
+            FILE *f = fopen(file, "r");
+            if (f) {
+                fseek(f, 0, SEEK_END);
+                long n = ftell(f);
+                long from = n > 128 * 1024 ? n - 128 * 1024 : 0;
+                fseek(f, from, SEEK_SET);
+                char buf[4096];
+                size_t got;
+                while ((got = fread(buf, 1, sizeof buf, f)) > 0) body.append(buf, got);
+                fclose(f);
+            } else
+                body = "no log yet";
+            reply(fd, 200, "text/plain; charset=utf-8", body);
+        }
         else if (path.rfind("/api/qr.svg?text=", 0) == 0)
             reply(fd, 200, "image/svg+xml", qr_svg(url_decode(path.substr(17))), "no-store");
         else if (path == "/api/status")
@@ -334,11 +347,11 @@ static void handle(int fd) {
             }
             reply(fd, 200, "application/json; charset=utf-8", j + "]}");
         } else
-            reply(fd, 404, "text/plain", L("Ruta no encontrada", "Not found"));
+            reply(fd, 404, "text/plain", L("Not found"));
         return;
     }
     if (!post) {
-        reply(fd, 405, "text/plain", L("Metodo no permitido", "Method not allowed"));
+        reply(fd, 405, "text/plain", L("Method not allowed"));
         return;
     }
     size_t length = 0;
@@ -350,7 +363,7 @@ static void handle(int fd) {
             char *tail = nullptr;
             long n = strtol(h.c_str() + 15, &tail, 10);
             if (n < 0 || n > 8192 || !tail || *tail) {
-                reply(fd, 413, "text/plain", L("Solicitud demasiado grande", "Request too large"));
+                reply(fd, 413, "text/plain", L("Request too large"));
                 return;
             }
             length = (size_t)n;
@@ -363,7 +376,7 @@ static void handle(int fd) {
         p = e + 2;
     }
     if (!marker) {
-        reply(fd, 403, "text/plain", L("Cabecera requerida", "Header required"));
+        reply(fd, 403, "text/plain", L("Header required"));
         return;
     }
     size_t body_at = end + 4;
@@ -374,7 +387,7 @@ static void handle(int fd) {
     }
     yyjson_doc *d = yyjson_read(raw.data() + body_at, length, 0);
     if (!d) {
-        reply(fd, 400, "text/plain", L("JSON no valido", "Invalid JSON"));
+        reply(fd, 400, "text/plain", L("Invalid JSON"));
         return;
     }
     auto *r = yyjson_doc_get_root(d);
@@ -391,15 +404,6 @@ static void handle(int fd) {
             out = "{\"ok\":true,\"url\":" + quote(url) + "}";
         } else
             out = "{\"error\":" + quote(err) + "}";
-    } else if (path == "/api/lang") {
-        std::string code = js(r, "lang");
-        if (code == "en" || code == "es" || code == "auto") {
-            std::lock_guard<std::mutex> lock(mutex_);
-            lang_ = code;
-            ui_set_lang(lang_.c_str());
-            save_locked();
-            valid = true;
-        }
     } else if (path == "/api/account/token") {
         char err[256] = "";
         valid = spotify_login_finish(js(r, "query").c_str(), err, sizeof err) == 0;
@@ -470,15 +474,21 @@ static void cast_watch() {
         {
             std::lock_guard<std::mutex> lock(mutex_);
             if (s.connected && s.last_rx_ms >= 0 && s.last_rx_ms < 1500) {
-                if (!paused_) state_ = L("Reproduciendo", "Playing");
+                if (!paused_) state_ = L("Playing");
             } else if (s.connected && s.last_rx_ms > 4000) {
-                state_ = L("Esperando al movil", "Waiting for the phone");
+                state_ = L("Waiting for the phone");
             } else if (!s.connected) {
                 if (!signed_in)
-                    state_ = L("Configura Spotify en la pagina", "Set up Spotify on the page");
+                    state_ = L("Set up Spotify on the page");
                 else
-                    state_ = paused_ ? L("En pausa", "Paused") : L("Listo: conecta el movil", "Ready: connect the phone");
+                    state_ = paused_ ? L("Paused") : L("Ready: connect the phone");
             }
+        }
+        static int64_t beat;
+        if (now_ms() > beat) {
+            beat = now_ms() + 60000;
+            LOG("alive pid %d: http up, cast %s, spotify %s", getpid(),
+                s.connected ? "linked" : "idle", signed_in ? "signed in" : "signed out");
         }
         wait_ms(1000);
     }
@@ -490,16 +500,15 @@ static void announce() {
         ip = lan_ip();
         if (ip.empty()) wait_ms(1000);
     }
-    std::string msg = ip.empty() ? std::string(L("Miami SpotifyRadio: configura la radio en el puerto 9201",
-                                                 "Miami SpotifyRadio: set up the radio on port 9201"))
-                                 : std::string(L("Miami SpotifyRadio: configura la radio en http://", "Miami SpotifyRadio: set up at http://")) +
+    std::string msg = ip.empty() ? std::string(L("Miami SpotifyRadio: set up the radio on port 9201"))
+                                 : std::string(L("Miami SpotifyRadio: set up at http://")) +
                                        ip + ":9201";
     radio_notify(msg.c_str());
     LOG("%s", msg.c_str());
 }
 
 int main() {
-    radio_notify(L("Miami SpotifyRadio: arrancando…", "Miami SpotifyRadio: starting…"));
+    radio_notify(L("Miami SpotifyRadio: starting…"));
     int lock = bind_socket(SOCK_DGRAM, 9118, true);
     if (lock < 0) {
         int s = socket(AF_INET, SOCK_DGRAM, 0);
@@ -514,8 +523,7 @@ int main() {
         }
         if (s >= 0) close(s);
         if (lock < 0) {
-            radio_notify(L("Miami SpotifyRadio: ya hay otra copia abierta. Reinicia la PS5 y envialo de nuevo.",
-                           "Miami SpotifyRadio: another copy is running. Restart the PS5 and send it again."));
+            radio_notify(L("Miami SpotifyRadio: another copy is running. Restart the PS5 and send it again."));
             return 1;
         }
     }
@@ -526,8 +534,7 @@ int main() {
         if (udp < 0 || server < 0) wait_ms(100);
     }
     if (udp < 0 || server < 0) {
-        radio_notify(L("Miami SpotifyRadio: los puertos 9112/9201 estan ocupados. Reinicia la PS5.",
-                       "Miami SpotifyRadio: ports 9112/9201 are busy. Restart the PS5."));
+        radio_notify(L("Miami SpotifyRadio: ports 9112/9201 are busy. Restart the PS5."));
         return 2;
     }
     if (listen(server, 8)) return 3;
@@ -535,7 +542,7 @@ int main() {
     mkdir(ROOT, 0777);
     mkdir("/data/vi-spr/radio", 0777);
     log_open("/data/vi-spr/radio.log");
-    state_ = L("Preparando radio", "Getting the radio ready");
+    state_ = L("Getting the radio ready");
     load_settings();
     tls_global_init();
     spotify_init(ROOT, HTTP_PORT);
