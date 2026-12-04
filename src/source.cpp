@@ -35,6 +35,18 @@ bool source_playlist(const std::string &v,std::string &name,std::string &error,c
  }
  if(tracks.empty()){error=L("La playlist esta vacia, es privada o YouTube no la entrego","The playlist is empty, private, or YouTube did not return it");return false;}return true;
 }
+std::vector<Found> source_search(const std::string &q,std::string &error){
+ std::vector<Found> out;std::string token=account_token();
+ for(int pass=token.empty()?1:0;pass<2&&out.empty();pass++){
+  yt::InnerTube y;y.set_timeout(8);if(pass==0)y.set_access_token(token);yt::FeedPage fp;
+  if(!y.search(q,&fp)){error=fp.error.empty()?L("YouTube no respondio a la busqueda","YouTube did not answer the search"):fp.error;continue;}
+  std::set<std::string> seen;
+  for(auto &it:fp.items){if(it.video_id.size()!=11||it.live||it.length_s>1200||!seen.insert(it.video_id).second)continue;
+   out.push_back({it.video_id,it.title,artist_name(it.author),it.thumbnail_url});if(out.size()>=20)break;}
+ }
+ if(!out.empty())error.clear();else if(error.empty())error=L("Sin resultados","No results");
+ yt::log::line("search \"%s\": %zu songs",q.c_str(),out.size());return out;
+}
 struct Transfer{Song *song;const std::atomic<unsigned>*generation;unsigned expected;};
 static size_t collect(char *p,size_t a,size_t b,void *opaque){auto&t=*(Transfer*)opaque;size_t n=a*b;if(t.generation->load()!=t.expected||n>32*1024*1024-t.song->bytes.size())return 0;t.song->bytes.insert(t.song->bytes.end(),p,p+n);return n;}
 static int progress(void *opaque,curl_off_t,curl_off_t,curl_off_t,curl_off_t){auto&t=*(Transfer*)opaque;return t.generation->load()!=t.expected;}

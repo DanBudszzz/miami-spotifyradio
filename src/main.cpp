@@ -5,6 +5,7 @@
 #include "decode.h"
 #include "radio_game.h"
 #include "web_ui.h"
+#include "bg_jpg.h"
 #include "yt/log.hpp"
 #include "third_party/yyjson/yyjson.h"
 #include <curl/curl.h>
@@ -24,6 +25,8 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <strings.h>
+#include <cctype>
+#include <algorithm>
 static const char *ROOT="/data/vi-ytm";
 static std::mutex mutex_;
 static std::atomic<unsigned> generation{1};
@@ -52,6 +55,15 @@ static void action(const std::string&a,int value){
  }}
  if(flush)radio_pcm_flush();if(volume>=0)radio_volume(volume);
 }
+/* a song picked from the search: plays now, then the radio goes on with the queue it had (the song is put right after
+   the current one; with an empty queue it is the queue) */
+static void play_now(const Track &track){
+ {std::lock_guard<std::mutex> lock(mutex_);
+  if(queue_.empty()){queue_={track};index_=0;}else{index_=std::min(index_+1,queue_.size());queue_.insert(queue_.begin()+(long)index_,track);}
+  paused_=false;stopped_=false;error_.clear();generation++;save_locked();}
+ radio_pcm_flush();
+}
+static std::string url_decode(const std::string&s){std::string o;for(size_t i=0;i<s.size();i++){if(s[i]=='+')o+=' ';else if(s[i]=='%'&&i+2<s.size()&&isxdigit((unsigned char)s[i+1])&&isxdigit((unsigned char)s[i+2])){o+=(char)strtol(s.substr(i+1,2).c_str(),nullptr,16);i+=2;}else o+=s[i];}return o;}
 static std::string status(){uint32_t ring[8];int ready=radio_game_status(ring);char diag[512];radio_game_diag(diag,sizeof diag);std::lock_guard<std::mutex> lock(mutex_);std::string s="{\"pid\":"+std::to_string(getpid())+",\"state\":"+quote(state_)+",\"title\":"+quote(title_)+",\"error\":"+quote(error_)+",\"url\":"+quote(url_)+",\"index\":"+std::to_string(index_)+",\"volume\":"+std::to_string(volume_)+",\"game_ready\":"+(ready?"true":"false")+",\"audio_blocks\":"+std::to_string(ring[6])+",\"name\":"+quote(name_)+",\"lang\":\""+(ui_es()?"es":"en")+"\",\"paused\":"+(paused_?"true":"false")+",\"stopped\":"+(stopped_?"true":"false")+",\"account\":"+account_json()+",\"game\":"+diag+",\"queue\":[";for(size_t i=0;i<queue_.size();i++){if(i)s+=',';s+="{\"id\":"+quote(queue_[i].id)+",\"title\":"+quote(queue_[i].title)+",\"artist\":"+quote(queue_[i].artist)+"}";}return s+"]}";}
 /* one playlist load (its own thread): plays as soon as the first page is in, the rest is added while it plays; a newer
    load (load_gen) stops it. The saved song is looked for in every page until found. */
@@ -96,16 +108,17 @@ static void player(){
 static std::string lan_ip();
 static int bind_socket(int type,int port,bool loopback){int fd=socket(AF_INET,type,0);if(fd<0)return -1;int one=1;if(type==SOCK_STREAM)setsockopt(fd,SOL_SOCKET,SO_REUSEADDR,&one,sizeof one);sockaddr_in a{};a.sin_family=AF_INET;a.sin_port=htons(port);a.sin_addr.s_addr=htonl(loopback?INADDR_LOOPBACK:INADDR_ANY);if(bind(fd,(sockaddr*)&a,sizeof a)){close(fd);return -1;}return fd;}
 static bool send_all(int fd,const std::string&s){size_t p=0;while(p<s.size()){ssize_t n=send(fd,s.data()+p,s.size()-p,MSG_NOSIGNAL);if(n<=0)return false;p+=(size_t)n;}return true;}
-static void reply(int fd,int code,const char*type,const std::string&body){std::string h="HTTP/1.1 "+std::to_string(code)+(code==200?" OK\r\n":" Error\r\n")+"Content-Type: "+type+"\r\nContent-Length: "+std::to_string(body.size())+"\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n\r\n";send_all(fd,h);send_all(fd,body);}
+static void reply(int fd,int code,const char*type,const std::string&body,const char*cache="no-store"){std::string h="HTTP/1.1 "+std::to_string(code)+(code==200?" OK\r\n":" Error\r\n")+"Content-Type: "+type+"\r\nContent-Length: "+std::to_string(body.size())+"\r\nConnection: close\r\nCache-Control: "+cache+"\r\nX-Content-Type-Options: nosniff\r\n\r\n";send_all(fd,h);send_all(fd,body);}
 static void request(int fd){
  timeval timeout{2,0};setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof timeout);setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,&timeout,sizeof timeout);std::string raw;char chunk[2048];size_t end=std::string::npos;
  while((end=raw.find("\r\n\r\n"))==std::string::npos){ssize_t n=recv(fd,chunk,sizeof chunk,0);if(n<=0||raw.size()+(size_t)n>12288)return;raw.append(chunk,(size_t)n);}
  auto first=raw.find("\r\n");std::string line=raw.substr(0,first);bool get=line.rfind("GET ",0)==0,post=line.rfind("POST ",0)==0;auto space=line.find(' ');auto space2=line.find(' ',space+1);if(space==std::string::npos||space2==std::string::npos)return;std::string path=line.substr(space+1,space2-space-1);
- if(get){if(path=="/")reply(fd,200,"text/html; charset=utf-8",WEB_UI);else if(path=="/app")reply(fd,200,"text/html; charset=utf-8",app_page(lan_ip(),9201));else if(path=="/api/status")reply(fd,200,"application/json; charset=utf-8",status());else if(path=="/api/account/playlists"){std::string e;auto l=account_playlists(e);std::string j="{\"error\":"+quote(e)+",\"playlists\":[";for(size_t i=0;i<l.size();i++){if(i)j+=',';j+="{\"id\":"+quote(l[i].id)+",\"title\":"+quote(l[i].title)+",\"subtitle\":"+quote(l[i].subtitle)+",\"thumb\":"+quote(l[i].thumb)+"}";}reply(fd,200,"application/json; charset=utf-8",j+"]}");}else reply(fd,404,"text/plain",L("Ruta no encontrada","Not found"));return;}
+ if(get){if(path=="/")reply(fd,200,"text/html; charset=utf-8",WEB_UI);else if(path=="/bg.jpg")reply(fd,200,"image/jpeg",std::string((const char*)BG_JPG,sizeof BG_JPG),"public, max-age=86400");else if(path=="/app")reply(fd,200,"text/html; charset=utf-8",app_page(lan_ip(),9201));else if(path.rfind("/api/search?q=",0)==0){std::string q=url_decode(path.substr(14));if(q.size()>200)q.resize(200);std::string e;auto l=q.empty()?std::vector<Found>{}:source_search(q,e);std::string j="{\"error\":"+quote(e)+",\"songs\":[";for(size_t i=0;i<l.size();i++){if(i)j+=',';j+="{\"id\":"+quote(l[i].id)+",\"title\":"+quote(l[i].title)+",\"artist\":"+quote(l[i].artist)+",\"thumb\":"+quote(l[i].thumb)+"}";}reply(fd,200,"application/json; charset=utf-8",j+"]}");}else if(path=="/api/status")reply(fd,200,"application/json; charset=utf-8",status());else if(path=="/api/account/playlists"){std::string e;auto l=account_playlists(e);std::string j="{\"error\":"+quote(e)+",\"playlists\":[";for(size_t i=0;i<l.size();i++){if(i)j+=',';j+="{\"id\":"+quote(l[i].id)+",\"title\":"+quote(l[i].title)+",\"subtitle\":"+quote(l[i].subtitle)+",\"thumb\":"+quote(l[i].thumb)+"}";}reply(fd,200,"application/json; charset=utf-8",j+"]}");}else reply(fd,404,"text/plain",L("Ruta no encontrada","Not found"));return;}
  if(!post){reply(fd,405,"text/plain",L("Metodo no permitido","Method not allowed"));return;}
  size_t length=0;bool marker=false;for(size_t p=first+2;p<end;){auto e=raw.find("\r\n",p);auto h=raw.substr(p,e-p);if(!strncasecmp(h.c_str(),"Content-Length:",15)){char*tail=nullptr;long n=strtol(h.c_str()+15,&tail,10);if(n<0||n>4096||!tail||*tail){reply(fd,413,"text/plain",L("Solicitud demasiado grande","Request too large"));return;}length=(size_t)n;}if(!strncasecmp(h.c_str(),"X-VI-YTM:",9)){auto value=h.substr(9);value.erase(0,value.find_first_not_of(" \t"));if(value=="1")marker=true;}p=e+2;}
  if(!marker){reply(fd,403,"text/plain",L("Cabecera requerida","Header required"));return;}size_t body_at=end+4;while(raw.size()-body_at<length){ssize_t n=recv(fd,chunk,std::min(sizeof chunk,length-(raw.size()-body_at)),0);if(n<=0)return;raw.append(chunk,(size_t)n);}yyjson_doc*d=yyjson_read(raw.data()+body_at,length,0);if(!d){reply(fd,400,"text/plain",L("JSON no valido","Invalid JSON"));return;}auto*r=yyjson_doc_get_root(d);bool valid=false;
  if(path=="/api/load"){auto u=string_get(r,"url");if(!source_id(u,"list").empty()||source_id(u,"v").size()==11){std::lock_guard<std::mutex> lock(mutex_);pending_=u;pending_name_=string_get(r,"name").substr(0,120);generation++;valid=true;}}
+ else if(path=="/api/playnow"){auto id=string_get(r,"id");if(source_id(id,"v").size()==11){play_now({id,string_get(r,"title").substr(0,200),string_get(r,"artist").substr(0,120)});valid=true;}}
  else if(path=="/api/account/login"){account_login();valid=true;}
  else if(path=="/api/account/logout"){account_logout();valid=true;}
  else if(path=="/api/action"){auto a=string_get(r,"action");int v=(int)yyjson_get_int(yyjson_obj_get(r,"value"));if(a=="next"||a=="prev"||a=="pause"||a=="resume"||a=="stop"||a=="play"||a=="volume"){action(a,v);valid=true;}}

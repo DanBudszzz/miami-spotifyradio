@@ -47,7 +47,7 @@ dos copias, la emisora no se duplica y no hace falta reiniciar el juego.
   «YouTube para TV» y revocarlo podría cerrar también YouTube en tus televisores.
 - La web no muestra nunca el token; cualquiera en tu red local puede, eso sí, ver tus playlists y elegir qué suena.
 
-- Web (`:9201`): cuenta y playlists, cargar playlist o canción por enlace, anterior/siguiente, pausa, reproducir, detener, volumen (0–200 %; con
+- Web (`:9201`): cuenta y playlists, **buscar canciones** (la elegida suena al momento y luego sigue la playlist), cargar playlist o canción por enlace, anterior/siguiente, pausa, reproducir, detener, volumen (0–200 %; con
   100 % se oye al nivel de las demás emisoras, por encima puede saturar) y elegir un tema de la cola.
 - Rueda de radio abierta sobre YT Music: **R2** = siguiente, **L2** = anterior. El título se actualiza sin cerrar la
   rueda.
@@ -112,9 +112,12 @@ zonas están documentadas en `vendor/vipatch/caves.map`.
   el registro.
 - La etiqueta es texto del juego con el tamaño de letra del nombre: el tema y el artista salen al mismo tamaño que
   «YT Music», no más pequeños como en las emisoras originales.
-- El texto de la rueda no cambia en vivo: con la rueda abierta, L2 / R2 cambian la canción al instante, pero el título
-  nuevo aparece al reabrir la rueda. El refresco en vivo («hop») está desactivado: escribía en la cola de eventos del
-  juego sin su bloqueo y, con cambios seguidos, cruzaba emisoras y nombres y llegó a colgar el juego.
+- El refresco en vivo del texto («hop») escribe en la cola de eventos del juego sin su bloqueo; con cambios seguidos
+  llegó a cruzar emisoras y a colgar el juego. Ahora va con frenos: como mucho un salto cada 3 s, solo con la rueda
+  quieta, y al primer fallo se apaga para esa partida (el título nuevo aparece entonces al reabrir la rueda). Se puede
+  desactivar con `live_label=0` en `/data/vi-ytm/radio/radio.txt`.
+- Diseño de la web y de la página del QR: fondo de palmeras al atardecer (`assets/bg.jpg`, incrustado con
+  `tools/make_bg.py` en `src/bg_jpg.h` y servido en `/bg.jpg`) con paneles de cristal en la paleta de Miami Simulator.
 - Idiomas: la web, las notificaciones, los mensajes y la pista de la rueda siguen el idioma de la consola
   (español de España o Latinoamérica = español; cualquier otro = inglés).
 

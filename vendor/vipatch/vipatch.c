@@ -1850,15 +1850,16 @@ static struct {
     uint64_t entry, ring, neighbour, list; char done_for[RI_LBL_N];   /* list = the wheel's own value, copied */
 } g_lv;
 static void lv_reset(void) { memset(&g_lv, 0, sizeof g_lv); g_lv_cfg = -1; g_lv_off = 0; g_lv_req = 0; g_lv_prev[0] = 0; }
-/* vi-ytm: OFF, always (console 2026-12-04). The hop writes the game's queued-script-event ring and count without the
-   manager's lock (+0x10) while the dispatcher pops it on the game thread, and lets the neighbour station play our song
-   with its song line hidden. Song changes back to back (R2 x12 with the wheel open) stacked hops: stations playing
-   another station's music, names swapped, then the game crashed (payload.log ended mid-hop). The label is rebuilt by
-   the game on the next wheel view instead; the music changes at once either way. */
+/* vi-ytm, console 2026-12-04: R2 pressed a dozen times with the wheel open stacked a hop per song ~0.7 s apart and
+   the game crashed (stations swapped, then payload.log ended mid-hop). Now: one hop for the LAST song only, once the
+   text has been quiet 1.2 s; 3 s between hops; never while the previous hop's station is still playing our song; the
+   first failure turns it off for this game. radio.txt live_label=0 = off. */
 static int lv_cfg(void) {
     if (g_lv_cfg >= 0) return g_lv_cfg;
-    g_lv_cfg = 0;
-    lg("Radio live label: off (the wheel text updates on the next view)");
+    FILE *f = fopen(RADIO_DIR "/radio.txt", "r"); char l[128];
+    g_lv_cfg = 1;
+    if (f) { while (fgets(l, sizeof l, f)) if (!strncmp(l, "live_label=", 11)) g_lv_cfg = atoi(l + 11) != 0; fclose(f); }
+    lg("Radio live label: %s (radio.txt live_label=%d)", g_lv_cfg ? "on" : "off", g_lv_cfg);
     return g_lv_cfg;
 }
 /* the label listener's queue entry; 0 = not found / not sane */
@@ -1955,7 +1956,7 @@ static int lv_input_idle(int64_t now) {
 static void lv_fail(const char *why) {
     lg("Radio live label: %s", why);
     g_lv.stage = 0;
-    if (++g_lv.fails >= 2 && !g_lv_off) { g_lv_off = 1; lg("Radio live label: off for this game (2 failures)"); }
+    if (++g_lv.fails >= 1 && !g_lv_off) { g_lv_off = 1; lg("Radio live label: off for this game (first failure)"); }
 }
 static void lv_to_verify(int64_t now, const char *why) { if (why) lg("Radio live label: %s", why); g_lv.stage = 3; g_lv.t = now; }
 /* every 50 ms (game loop), Custom by radio inject only */
@@ -1972,12 +1973,13 @@ static void lv_tick(void) {
     uint64_t st[64]; uint32_t wheel = 0; lv_ev last;
     if (g_lv.stage == 0) {
         if (!g_lv_req) return;
-        if (now - g_lv_req_t > 5000 || (!open && now - g_lv_req_t > 600)) {   /* not shown now: built fresh on the next view */
+        if (now - g_lv_req_t > 8000 || (!open && now - g_lv_req_t > 600)) {   /* not shown now: built fresh on the next view */
             lg("Radio live label: request dropped after %lld ms (wheel on Custom %d, input idle %d, queue %d count %u, queue quiet %lld ms)",
                (long long)(now - g_lv_req_t), open, idle, e != 0, e ? q.count : 0, (long long)(now - g_lv.q_t));   /* vi-ytm diagnostics */
             g_lv_req = 0; return;
         }
-        if (!open || now - g_lv.open_t < 150 || !idle || !e || now - g_lv.q_t < 150 || now - g_lv.last_hop < 700) return;   /* were 400 / 400 / 3000 ms */
+        if (!open || now - g_lv.open_t < 150 || !idle || !e || now - g_lv.q_t < 150 || now - g_lv.last_hop < 3000 ||
+            now - g_lv_req_t < 1200 || g_lv_mute != 0xFFFF) return;   /* vi-ytm: quiet text 1.2 s, 3 s apart, previous hop undone */
         if (!strcmp(g_lbl_last, g_lv.done_for)) { g_lv_req = 0; return; }
         int idx = lv_stations(st, &wheel);
         if (idx < 0 || rc_rd(q.ring + (uint64_t)((q.head + q.cap - 1) % q.cap) * sizeof last, &last, sizeof last)) { g_lv_req = 0; return; }
