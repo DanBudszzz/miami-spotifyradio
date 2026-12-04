@@ -27,8 +27,7 @@ These are statically linked from [PacBrew](https://github.com/ps5-payload-dev/pa
 
 | Library | Use | Licence |
 |---|---|---|
-| [FFmpeg](https://ffmpeg.org/) (libavformat, libavcodec, libavutil, libswresample) | audio decoding | LGPL-2.1+ / GPL-2.0+ (this build includes x264, so GPL) |
-| [x264](https://www.videolan.org/developers/x264.html) | linked as part of the FFmpeg build | GPL-2.0+ |
+| [FFmpeg](https://ffmpeg.org/) (libavformat, libavcodec, libavutil, libswresample) | audio decoding (7.0.2, audio-only build from `tools/build-ffmpeg.sh`) | LGPL-2.1+ |
 | [curl](https://curl.se/) | HTTPS | curl licence (MIT-style) |
 | [OpenSSL](https://www.openssl.org/) | TLS | Apache-2.0 |
 | zlib, bzip2, xz (liblzma), zstd, libpsl, libiconv | compression, cookies, text | zlib, bzip2, 0BSD / public domain, BSD, MIT, LGPL-2.1+ |

@@ -134,12 +134,13 @@ static void announce(){std::string ip;for(int i=0;i<60&&ip.empty();i++){ip=lan_i
  std::string msg=ip.empty()?std::string(L("Miami YTRadio: configura la radio en el puerto 9201 (http://IP-de-la-PS5:9201)","Miami YTRadio: set up the radio on port 9201 (http://PS5-IP:9201)")):std::string(L("Miami YTRadio: configura la radio en http://","Miami YTRadio: set up the radio at http://"))+ip+":9201";
  radio_notify(msg.c_str());yt::log::line("%s",msg.c_str());}
 int main(){
+ radio_notify(L("Miami YTRadio: arrancando…","Miami YTRadio: starting…"));
  int lock=bind_socket(SOCK_DGRAM,9118,true);
  if(lock<0){ /* an older instance runs: ask it to quit (UDP 9112) and take over, so sending the payload again updates it */
   int s=socket(AF_INET,SOCK_DGRAM,0);sockaddr_in a{};a.sin_family=AF_INET;a.sin_port=htons(9112);a.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
   for(int i=0;i<50&&lock<0;i++){if(s>=0&&i%10==0)sendto(s,"quit",4,0,(sockaddr*)&a,sizeof a);wait_ms(100);lock=bind_socket(SOCK_DGRAM,9118,true);}
-  if(s>=0)close(s);if(lock<0)return 1;
- }int udp=-1,server=-1;for(int i=0;i<50&&(udp<0||server<0);i++){if(udp<0)udp=bind_socket(SOCK_DGRAM,9112,true);if(server<0)server=bind_socket(SOCK_STREAM,9201,false);if(udp<0||server<0)wait_ms(100);}if(udp<0||server<0)return 2;if(listen(server,8))return 3;
+  if(s>=0)close(s);if(lock<0){radio_notify(L("Miami YTRadio: ya hay otra copia abierta y no se cerró (UDP 9118). Reinicia la PS5 y envíalo de nuevo.","Miami YTRadio: another copy is running and did not close (UDP 9118). Restart the PS5 and send it again."));return 1;}
+ }int udp=-1,server=-1;for(int i=0;i<50&&(udp<0||server<0);i++){if(udp<0)udp=bind_socket(SOCK_DGRAM,9112,true);if(server<0)server=bind_socket(SOCK_STREAM,9201,false);if(udp<0||server<0)wait_ms(100);}if(udp<0||server<0){radio_notify(udp<0?L("Miami YTRadio: el puerto UDP 9112 está ocupado (¿otro payload?). Reinicia la PS5 y envíalo de nuevo.","Miami YTRadio: UDP port 9112 is busy (another payload?). Restart the PS5 and send it again."):L("Miami YTRadio: el puerto TCP 9201 está ocupado (¿otro payload?). Reinicia la PS5 y envíalo de nuevo.","Miami YTRadio: TCP port 9201 is busy (another payload?). Restart the PS5 and send it again."));return 2;}if(listen(server,8)){radio_notify(L("Miami YTRadio: no se pudo abrir el puerto 9201.","Miami YTRadio: could not open port 9201."));return 3;}
  mkdir(ROOT,0777);mkdir("/data/vi-ytm/radio",0777);yt::log::open("/data/vi-ytm/radio.log");curl_global_init(CURL_GLOBAL_DEFAULT);state_=L("Preparando radio","Getting the radio ready");load_settings();account_init("/data/vi-ytm/auth.json");
  yt::log::line("Miami YTRadio: HTTP 9201, radio-only, native HTTPS and audio");
  pthread_t game;pthread_create(&game,nullptr,radio_game_run,nullptr);std::thread(player).detach();std::thread(controls,udp).detach();std::thread(announce).detach();std::thread([]{home_app_install(9201);}).detach();

@@ -61,7 +61,7 @@ navegador de la consola.
 
 | | |
 |---|---|
-| **Consola** | PS5 con jailbreak, un cargador de payloads ELF en el puerto **9021** (por ejemplo elfldr) y **kstuff** cargado. Probado en firmware **10.01**. |
+| **Consola** | PS5 con jailbreak, un cargador de payloads ELF en el puerto **9021** (por ejemplo elfldr) y **kstuff** cargado. Probado en firmware **10.01**; firmwares más nuevos sin probar. El payload **no** necesita ShadowMount ni KrakenMount (solo para abrir el juego, si tu copia se ejecuta desde una imagen montada). |
 | **Juego** | **Miami Simulator, `PPSA38500`, versión 01.002.001.** Otras versiones no son compatibles: el payload las detecta y no hace nada. |
 | **Red** | La PS5 con Internet. El móvil o el ordenador tienen que estar en la **misma red** que la consola para abrir la página. |
 | **Cuenta de YouTube** | Opcional. Sin cuenta funcionan la búsqueda, las playlists públicas u ocultas y los enlaces de canciones. |
@@ -174,12 +174,14 @@ reproducción).
 Probado en macOS (Apple Silicon) con Homebrew. Necesitas:
 
 - el [PS5 Payload SDK](https://github.com/ps5-payload-dev/sdk);
-- las versiones para PS5 de curl, OpenSSL y FFmpeg de [PacBrew](https://github.com/ps5-payload-dev/pacbrew-repo)
-  (v0.40.2);
+- las versiones para PS5 de curl y OpenSSL de [PacBrew](https://github.com/ps5-payload-dev/pacbrew-repo) (v0.40.2);
+- el código de [FFmpeg 7.0.2](https://ffmpeg.org/releases/ffmpeg-7.0.2.tar.xz), compilado solo para audio con
+  `tools/build-ffmpeg.sh`;
 - LLVM y lld de Homebrew: `brew install llvm lld`.
 
 ```bash
-PS5_PAYLOAD_SDK=/ruta/a/ps5-payload-sdk RADIO_PORTS=/ruta/a/pacbrew bash tools/build.sh
+PS5_PAYLOAD_SDK=/ruta/a/ps5-payload-sdk FFMPEG_SRC=/ruta/a/ffmpeg-7.0.2 FFMPEG_MIN=/ruta/a/ffmpeg-min bash tools/build-ffmpeg.sh
+PS5_PAYLOAD_SDK=/ruta/a/ps5-payload-sdk RADIO_PORTS=/ruta/a/pacbrew FFMPEG_MIN=/ruta/a/ffmpeg-min bash tools/build.sh
 # resultado: build/miami-ytradio.elf
 
 bash tools/test-host.sh   # pruebas que se ejecutan en el ordenador

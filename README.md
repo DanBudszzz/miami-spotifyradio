@@ -60,7 +60,7 @@ control it from a web page the PS5 serves, on your phone, your computer or the c
 
 | | |
 |---|---|
-| **Console** | A jailbroken PS5 with an ELF payload loader on port **9021** (for example elfldr) and **kstuff** loaded. Tested on firmware **10.01**. |
+| **Console** | A jailbroken PS5 with an ELF payload loader on port **9021** (for example elfldr) and **kstuff** loaded. Tested on firmware **10.01**; newer firmware is untested. ShadowMount or KrakenMount is **not** needed by the payload (only to start the game, if your copy runs from a mounted image). |
 | **Game** | **Miami Simulator, `PPSA38500`, version 01.002.001.** Other versions are not supported: the payload detects them and does nothing. |
 | **Network** | Internet access on the PS5. Your phone or computer must be on the **same network** as the console to open the settings page. |
 | **YouTube account** | Optional. Without one you can still use search, public or unlisted playlists, and song links. |
@@ -171,11 +171,13 @@ Logs are in `/data/vi-ytm/payload.log` (game integration) and `/data/vi-ytm/radi
 Tested on macOS (Apple Silicon) with Homebrew. You need:
 
 - the [PS5 Payload SDK](https://github.com/ps5-payload-dev/sdk);
-- the PS5 ports of curl, OpenSSL and FFmpeg from [PacBrew](https://github.com/ps5-payload-dev/pacbrew-repo) (v0.40.2);
+- the PS5 ports of curl and OpenSSL from [PacBrew](https://github.com/ps5-payload-dev/pacbrew-repo) (v0.40.2);
+- the [FFmpeg 7.0.2](https://ffmpeg.org/releases/ffmpeg-7.0.2.tar.xz) source, built audio-only by `tools/build-ffmpeg.sh`;
 - LLVM and lld from Homebrew: `brew install llvm lld`.
 
 ```bash
-PS5_PAYLOAD_SDK=/path/to/ps5-payload-sdk RADIO_PORTS=/path/to/pacbrew bash tools/build.sh
+PS5_PAYLOAD_SDK=/path/to/ps5-payload-sdk FFMPEG_SRC=/path/to/ffmpeg-7.0.2 FFMPEG_MIN=/path/to/ffmpeg-min bash tools/build-ffmpeg.sh
+PS5_PAYLOAD_SDK=/path/to/ps5-payload-sdk RADIO_PORTS=/path/to/pacbrew FFMPEG_MIN=/path/to/ffmpeg-min bash tools/build.sh
 # output: build/miami-ytradio.elf
 
 bash tools/test-host.sh   # tests that run on the computer

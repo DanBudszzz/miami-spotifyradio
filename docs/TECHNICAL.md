@@ -100,7 +100,9 @@ zonas están documentadas en `vendor/vipatch/caves.map`.
 
 ## Herramientas
 
-- `tools/build.sh`: compila `build/miami-ytradio.elf`. Necesita `PS5_PAYLOAD_SDK` y `RADIO_PORTS`.
+- `tools/build-ffmpeg.sh`: compila un FFmpeg 7.0.2 solo de audio (Opus, AAC y Vorbis en WebM, MP4 y Ogg), así el ELF
+  pesa ~10 MB en vez de ~35 MB.
+- `tools/build.sh`: compila `build/miami-ytradio.elf`. Necesita `PS5_PAYLOAD_SDK`, `RADIO_PORTS` y `FFMPEG_MIN`.
 - `tools/test-host.sh`: pruebas en el ordenador: decodificación de WAV, AAC y Opus, cancelación, audio no válido y
   validación de enlaces.
 - `tools/namehook.sh`: regenera `src/namehook.h` a partir de `src/namehook.s`.
