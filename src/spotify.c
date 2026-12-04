@@ -309,6 +309,8 @@ static int api(const char *method, const char *path, const char *body, http_repl
             set_error(err, errcap, why);
             if (r->status == 403 && strstr(why, "PREMIUM"))
                 set_error(err, errcap, "Spotify Premium is needed to control playback from the console.");
+            else if (strstr(why, "NO_ACTIVE_DEVICE") || strstr(why, "No active device"))
+                set_error(err, errcap, "Nothing is playing on Spotify yet: open Spotify on the phone, press play, then use these controls.");
             LOG("spotify: %s %s -> %d %s", method, path, r->status, why);
         }
         break;
