@@ -77,7 +77,7 @@ std::string app_page(const std::string &ip, int port) {
         "body:after{content:'';position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(59,20,107,.3),rgba(59,20,107,.06) 45%,rgba(59,20,107,.14))}"
         ".box{display:flex;gap:64px;align-items:center;padding:48px 56px;max-width:1500px;background:rgba(52,16,96,.52);border:1px solid rgba(255,190,220,.18);border-radius:36px;-webkit-backdrop-filter:blur(16px) saturate(1.25);backdrop-filter:blur(16px) saturate(1.25);box-shadow:0 24px 70px rgba(30,6,60,.4)}"
         ".qr{width:420px;height:420px;background:#fff;border-radius:28px;padding:18px;flex:none;box-shadow:0 0 0 6px rgba(243,106,120,.35),0 20px 60px rgba(30,6,60,.5)}.qr svg{width:100%;height:100%;display:block}"
-        ".logo{display:flex;align-items:center;gap:18px;margin-bottom:18px}.logo img{width:84px;height:84px;border-radius:20px;box-shadow:0 0 0 4px rgba(255,255,255,.2),0 8px 28px rgba(201,52,155,.5)}"
+        ".logo{display:flex;align-items:center;gap:18px;margin-bottom:18px}.logo img{width:84px;height:84px;border-radius:0;box-shadow:0 0 0 4px rgba(255,255,255,.2),0 8px 28px rgba(201,52,155,.5)}"
         "h1{font-size:46px;margin:0;line-height:1.1;font-weight:800;letter-spacing:.02em;text-transform:uppercase}.sub{color:#ecd0e2;margin:4px 0 30px}"
         ".step{display:flex;gap:16px;margin:16px 0;align-items:flex-start}.n{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#C9349B,#F36A78);display:grid;place-items:center;font-weight:700;font-style:normal;flex:none}"
         ".url{font:700 34px ui-monospace,Menlo,monospace;color:#FFB458;background:rgba(20,4,40,.5);border:1px dashed rgba(255,180,88,.55);border-radius:16px;padding:12px 18px;display:inline-block;margin-top:8px}"

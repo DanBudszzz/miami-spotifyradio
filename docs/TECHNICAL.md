@@ -46,7 +46,7 @@ Notas internas para quien quiera entender, compilar o adaptar el payload. El uso
     emisora. Su texto se redirige a «nombre~n~tema~n~artista~n~L2 Cambiar canción R2»;
   - icono: textura de 128×128 creada por un hilo dentro del juego (`assets/ytmusic-icon.rgba`, de
     `tools/make_icon.py`);
-  - título en vivo (*live label*): con la rueda abierta, dos eventos de selección en la cola de eventos del juego
+  - título en vivo (*live label*, apagado por defecto; `live_label=1` en `radio.txt` lo activa): con la rueda abierta, dos eventos de selección en la cola de eventos del juego
     (emisora vecina y vuelta) para que la rueda reconstruya la etiqueta. Durante el salto la vecina reproduce nuestra
     canción y oculta su texto. Frenos:
     - espera a 0,8 s sin cambios de texto;
@@ -79,7 +79,7 @@ zonas están documentadas en `vendor/vipatch/caves.map`.
 |---|---|
 | `/data/vi-ytm/settings.json` | Playlist, nombre, volumen y tema actual. |
 | `/data/vi-ytm/auth.json` | Token de renovación de YouTube. |
-| `/data/vi-ytm/radio/radio.txt` | Opcional: `live_label=0` desactiva el título en vivo. |
+| `/data/vi-ytm/radio/radio.txt` | Opcional: `live_label=1` activa el título en vivo (experimental). |
 | `/data/vi-ytm/payload.log` | Integración con el juego (se reescribe en cada arranque). |
 | `/data/vi-ytm/radio.log` | Playlists, búsquedas, YouTube y descargas. |
 | `/user/app/VYTM00001` | App de la pantalla de inicio. |

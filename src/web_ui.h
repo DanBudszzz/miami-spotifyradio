@@ -9,7 +9,7 @@ body:before{content:'';position:fixed;inset:0;z-index:-2;background:#b58ad8 url(
 body:after{content:'';position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(59,20,107,.32) 0%,rgba(59,20,107,.06) 40%,rgba(59,20,107,.12) 100%)}
 .wrap{max-width:880px;margin:0 auto;padding:22px 18px 70px}
 header{display:flex;align-items:center;gap:14px;margin-bottom:18px}
-.logo{width:56px;height:56px;border-radius:14px;flex:none;box-shadow:0 0 0 3px rgba(255,255,255,.18),0 6px 24px rgba(201,52,155,.5)}
+.logo{width:56px;height:56px;border-radius:0;flex:none;box-shadow:0 0 0 3px rgba(255,255,255,.18),0 6px 24px rgba(201,52,155,.5)}
 header h1{font-size:24px;margin:0;line-height:1.1;font-weight:800;letter-spacing:.02em;text-transform:uppercase;font-stretch:condensed;text-shadow:0 2px 14px rgba(59,20,107,.8)}
 header small{color:var(--mute);font-size:13px;text-shadow:0 1px 6px rgba(26,8,51,.9)}
 .pill{margin-left:auto;display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:13px;color:var(--mute);white-space:nowrap;-webkit-backdrop-filter:var(--glass);backdrop-filter:var(--glass)}
@@ -95,14 +95,14 @@ signInWhy:'Conecta tu cuenta de YouTube para ver tus playlists, también las pri
 step1:'En el móvil o el ordenador abre',step2:'Escribe este código:',step3:'Elige tu cuenta y acepta. Esta página se actualiza sola.',copy:'Copiar',copied:'Copiado',cancel:'Cancelar',
 refresh:'Actualizar',signOut:'Cerrar sesión',confirmOut:'¿Cerrar la sesión de YouTube en la consola?',loadingPl:'Cargando tus playlists…',noPl:'No se pudieron leer tus playlists',emptyPl:'No hay playlists en tu cuenta',playing:'Sonando',
 linkSub:'Pega el enlace de una playlist o canción de YouTube o YouTube Music (pública u oculta).',play:'Reproducir',queue:'Cola',songs:'canciones',
-howTitle:'Cómo escucharla',how1t:'1 · Sube a un vehículo',how1:'Abre la rueda de radio: la emisora es la última, con el icono de YT Music.',how2t:'2 · Cambia de canción',how2:'Con la rueda abierta, L2 / R2, o desde esta página.',how3t:'3 · Todo desde aquí',how3:'La PS5 descarga y reproduce el audio; esta página solo la controla.'},
+howTitle:'Cómo escucharla',how1t:'1 · En un vehículo o con audífonos',how1:'Abre la rueda de radio: la emisora es la última, con el icono de YT Music.',how2t:'2 · Cambia de canción',how2:'Con la rueda abierta, L2 / R2, o desde esta página.',how3t:'3 · Todo desde aquí',how3:'La PS5 descarga y reproduce el audio; esta página solo la controla.'},
 en:{tagline:'YouTube Music on the Miami Simulator radio',nowPlaying:'Now playing',nothing:'Nothing playing',pick:'Pick a playlist below',connected:'Radio connected',waiting:'Waiting for Miami Simulator',offline:'No connection to the PS5',
 choose:'What do you want to hear?',chooseSub:'Pick a playlist: its name becomes the station name on the wheel.',tabMine:'My playlists',tabLink:'Paste a link',tabFind:'Search',findSub:'Search for a song or an artist and tap it: it plays now, then the radio goes on with your playlist.',find:'Search',findPh:'Song or artist…',searching:'Searching…',noResults:'No results',nowOn:'Now playing on the radio',
 signInWhy:'Connect your YouTube account to see your playlists, private ones and “Liked music” too.',signIn:'Connect with YouTube',
 step1:'On your phone or computer open',step2:'Enter this code:',step3:'Pick your account and allow. This page updates by itself.',copy:'Copy',copied:'Copied',cancel:'Cancel',
 refresh:'Refresh',signOut:'Sign out',confirmOut:'Sign out of YouTube on the console?',loadingPl:'Loading your playlists…',noPl:'Could not read your playlists',emptyPl:'No playlists in your account',playing:'Playing',
 linkSub:'Paste a link to a YouTube or YouTube Music playlist or song (public or unlisted).',play:'Play',queue:'Queue',songs:'songs',
-howTitle:'How to listen',how1t:'1 · Get in a vehicle',how1:'Open the radio wheel: the station is the last one, with the YT Music icon.',how2t:'2 · Change songs',how2:'With the wheel open, L2 / R2, or from this page.',how3t:'3 · Everything from here',how3:'The PS5 downloads and plays the audio; this page only controls it.'}};
+howTitle:'How to listen',how1t:'1 · In a vehicle or with headphones',how1:'Open the radio wheel: the station is the last one, with the YT Music icon.',how2t:'2 · Change songs',how2:'With the wheel open, L2 / R2, or from this page.',how3t:'3 · Everything from here',how3:'The PS5 downloads and plays the audio; this page only controls it.'}};
 let LANG=(navigator.language||'').startsWith('es')?'es':'en';const t=k=>T[LANG][k]||k;
 const $=id=>document.getElementById(id);
 function applyLang(){document.documentElement.lang=LANG;document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));$('q').placeholder=t('findPh');}

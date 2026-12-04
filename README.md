@@ -6,7 +6,7 @@
 
 **Your YouTube Music, live on the in-game radio of Miami Simulator, on a jailbroken PS5.**
 
-[![Release](https://img.shields.io/github/v/release/tepaseointenso/ps5-vi-ytm-radio?label=release&color=C9349B)](../../releases/latest)
+[![Release](https://img.shields.io/github/v/release/tepaseointenso/miami-ytradio?label=release&color=C9349B)](../../releases/latest)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-7B208F)](LICENSE)
 ![Platform: PS5](https://img.shields.io/badge/platform-PS5%20(jailbroken)-3B146B)
 ![Status: hobby project](https://img.shields.io/badge/status-hobby%20project-FF9B55)
@@ -35,7 +35,7 @@
 ## What it is
 
 Miami YTRadio is a payload for jailbroken PS5 consoles that adds **one more station to the radio wheel of Miami
-Simulator**. The station plays **YouTube Music**: your own playlists, your liked songs, public playlists, or any song
+Simulator**, both in vehicles and when your character listens with headphones in the game. The station plays **YouTube Music**: your own playlists, your liked songs, public playlists, or any song
 you search for.
 
 The console does all the work: it finds, downloads and decodes the music itself, so no computer has to stay on. You
@@ -50,7 +50,7 @@ control it from a web page the PS5 serves, on your phone, your computer or the c
 | 🔎 **Song search** | Search for a song or an artist and tap it: it plays right away, then the radio carries on with your playlist. |
 | 🔗 **No account needed** | Paste a link to a public or unlisted playlist, or to a single song. |
 | 🎮 **Controller shortcuts** | With the wheel open on the station, **R2** skips to the next song and **L2** goes back. |
-| 🏷️ **Live title** | The wheel's text updates without having to close it. |
+| 🏷️ **Live title** *(experimental, off)* | Optionally, the wheel's text updates without closing it. See [Live title](#live-title-experimental). |
 | 📱 **Home screen app** | A *Miami YTRadio* tile opens the console's browser with a QR code, so you can set it up from your phone in seconds. |
 | 🌐 **English and Spanish** | The page, notifications and wheel texts follow the console's language. |
 
@@ -107,8 +107,26 @@ Use any of these:
 
 ### 3. Listen in the game
 
-Get in a vehicle and open the radio wheel. **The station is the last one on the wheel.** From the settings page you
+Get in a vehicle, or put on your character's headphones, and open the radio wheel. **The station is the last one on the wheel.** From the settings page you
 can pause, skip, change the volume or pick a song from the queue at any time.
+
+With the wheel open on the station, **R2** / **L2** change the song. The song and artist on the wheel update the
+next time you open it.
+
+### Live title (experimental)
+
+Off by default. When it is on, the wheel's text changes to the new song while the wheel is still open. To do it, the
+payload makes the game hop to the neighbouring station and back for an instant. It usually works, but now and then
+the stations or their names can get mixed up, so use it at your own risk.
+
+To turn it on, create the file `/data/vi-ytm/radio/radio.txt` on the console (for example with an FTP client) with this
+line, then restart the game or send the payload again:
+
+```
+live_label=1
+```
+
+To turn it off again, change it to `live_label=0` or delete the file.
 
 ### Privacy
 
@@ -124,7 +142,8 @@ can pause, skip, change the volume or pick a song from the queue at any time.
 | The station is not on the wheel | Check the game version (01.002.001). Get in a vehicle and open the wheel: the station is the **last** one. Send the payload again if needed. |
 | The settings page doesn't open | Use the exact address from the notification, and make sure the phone or computer is on the same network as the PS5. |
 | "Could not play the song" | Try another song. If no song plays, YouTube may have changed something on their side. |
-| The wheel title takes a moment to change | That is expected: it updates less than a second after the song changes. To turn it off, create `/data/vi-ytm/radio/radio.txt` with the line `live_label=0`. |
+| The wheel shows the previous song | That is expected: the text updates the next time you open the wheel. You can try the experimental [live title](#live-title-experimental). |
+| Stations or names get mixed up | Turn off the live title (`live_label=0`) and restart the game. |
 
 Logs are in `/data/vi-ytm/payload.log` (game integration) and `/data/vi-ytm/radio.log` (YouTube and playback).
 
@@ -137,7 +156,8 @@ Logs are in `/data/vi-ytm/payload.log` (game integration) and `/data/vi-ytm/radi
 - YouTube Music artist mixes can't be loaded.
 - Live streams and videos longer than 20 minutes are left out of search results.
 - After restarting the payload, the current song is kept, but it starts from the beginning.
-- With the wheel open, a new song starts less than a second late, while the wheel title refreshes.
+- With the live title on, a new song starts less than a second late while the wheel refreshes, and stations can
+  occasionally get mixed up.
 
 ## Building from source
 
@@ -159,12 +179,17 @@ How it works inside is described, in Spanish, in [docs/TECHNICAL.md](docs/TECHNI
 ## About this project
 
 > [!IMPORTANT]
-> **This is a personal hobby project.** I made it for fun, with the help of AI (Claude, by Anthropic), building on the
+> **This is a personal hobby project.** I made it for fun, with the help of AI, building on the
 > *Custom radio* work of the VI-Patch project. It is shared **as is, with no warranty**, and **I can't promise to keep
 > updating it**. A game, firmware or YouTube update may break it at any time. Use it at your own risk, and save your
 > game before trying it.
 
-Bug reports and ideas are welcome as issues, but answers and fixes depend on my free time.
+> [!NOTE]
+> **I probably won't update it very often**, because I don't have much free time. Bug reports and ideas are welcome
+> as issues, but answers and fixes depend on that time.
+>
+> **Everyone is free to modify it and make improved versions**, as long as they **give credit** to this project (and
+> to the work it builds on) and keep the GPL-3.0 licence.
 
 ## Credits and license
 
@@ -177,5 +202,5 @@ Miami YTRadio stands on the work of others:
 
 Details in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Released under the [GPL-3.0](LICENSE).
 
-<sub>Unofficial fan project. It is not affiliated with or endorsed by any game publisher, Sony or Google. PlayStation,
-PS5, YouTube and YouTube Music are trademarks of their respective owners.</sub>
+<sub>Unofficial fan project, not affiliated with or endorsed by any company. All trademarks belong to their respective
+owners.</sub>

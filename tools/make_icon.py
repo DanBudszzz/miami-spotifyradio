@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Station wheel icon: a 128x128 PNG of the logo (sips -z 128 128 assets/app-icon0.png) -> 128x128 RGBA (rows of
-512 B, straight alpha) with rounded corners. Pure Python PNG reader (8-bit RGB / RGBA, non-interlaced).
+512 B, straight alpha), square like the game's own station icons. Pure Python PNG reader (8-bit RGB / RGBA, non-interlaced).
   make_icon.py <in-128.png> <out.rgba>   then vendor/vipatch/mk_icon_h.py <out.rgba> vendor/vipatch/ri_icon.h"""
-import sys, struct, zlib, math
+import sys, struct, zlib
 d = open(sys.argv[1], 'rb').read(); p = 8; idat = b''
 while p < len(d):
     n, t = struct.unpack('>I4s', d[p:p + 8]); body = d[p + 8:p + 8 + n]; p += 12 + n
@@ -21,18 +21,9 @@ for y in range(h):
             pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
             line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
     rows.append(line); prev = line
-R = 22.0                                                    # corner radius (px)
-def cover(x, y):                                            # rounded-square coverage, 4x4 samples
-    n = 0
-    for sy in range(4):
-        for sx in range(4):
-            px, py = x + (sx + .5) / 4, y + (sy + .5) / 4
-            cx, cy = min(max(px, R), 128 - R), min(max(py, R), 128 - R)
-            n += math.hypot(px - cx, py - cy) <= R
-    return n / 16
 out = bytearray()
 for y in range(h):
     for x in range(w):
         px = rows[y][x * bpp:x * bpp + bpp]
-        out += bytes(px[:3]) + bytes([round((px[3] if bpp == 4 else 255) * cover(x, y))])
+        out += bytes(px[:3]) + bytes([px[3] if bpp == 4 else 255])
 open(sys.argv[2], 'wb').write(out); print(len(out), 'bytes')

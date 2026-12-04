@@ -6,7 +6,7 @@
 
 **Tu música de YouTube Music, en directo en la radio de Miami Simulator, en una PS5 con jailbreak.**
 
-[![Release](https://img.shields.io/github/v/release/tepaseointenso/ps5-vi-ytm-radio?label=release&color=C9349B)](../../releases/latest)
+[![Release](https://img.shields.io/github/v/release/tepaseointenso/miami-ytradio?label=release&color=C9349B)](../../releases/latest)
 [![Licencia: GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-7B208F)](LICENSE)
 ![Plataforma: PS5](https://img.shields.io/badge/plataforma-PS5%20(jailbreak)-3B146B)
 ![Estado: proyecto hobby](https://img.shields.io/badge/estado-proyecto%20hobby-FF9B55)
@@ -35,7 +35,7 @@
 ## Qué es
 
 Miami YTRadio es un payload para PS5 con jailbreak que añade **una emisora más a la rueda de radio de Miami
-Simulator**. La emisora reproduce **YouTube Music**: tus playlists, tus canciones que te gustan, playlists públicas o
+Simulator**, tanto en los vehículos como cuando tu personaje escucha música con audífonos en el juego. La emisora reproduce **YouTube Music**: tus playlists, tus canciones que te gustan, playlists públicas o
 cualquier canción que busques.
 
 La propia consola hace todo el trabajo: busca, descarga y decodifica la música, así que no hace falta tener un
@@ -51,7 +51,7 @@ navegador de la consola.
 | 🔎 **Búsqueda de canciones** | Busca una canción o un artista y tócala: suena al momento y después la radio sigue con tu playlist. |
 | 🔗 **Sin cuenta también** | Pega el enlace de una playlist pública u oculta, o de una canción suelta. |
 | 🎮 **Atajos del mando** | Con la rueda abierta sobre la emisora, **R2** pasa a la siguiente y **L2** vuelve a la anterior. |
-| 🏷️ **Título en vivo** | El texto de la rueda se actualiza sin tener que cerrarla. |
+| 🏷️ **Título en vivo** *(experimental, apagado)* | Si lo activas, el texto de la rueda se actualiza sin cerrarla. Ver [Título en vivo](#título-en-vivo-experimental). |
 | 📱 **App en la pantalla de inicio** | El icono *Miami YTRadio* abre el navegador de la consola con un código QR, para configurarla desde el móvil en segundos. |
 | 🌐 **Español e inglés** | La página, las notificaciones y los textos de la rueda siguen el idioma de la consola. |
 
@@ -108,8 +108,26 @@ Tienes tres formas:
 
 ### 3. Escúchala en el juego
 
-Sube a un vehículo y abre la rueda de radio. **La emisora es la última de la rueda.** Desde la página puedes pausar,
+Sube a un vehículo, o ponle los audífonos a tu personaje, y abre la rueda de radio. **La emisora es la última de la rueda.** Desde la página puedes pausar,
 cambiar de canción, ajustar el volumen o elegir un tema de la cola cuando quieras.
+
+Con la rueda abierta sobre la emisora, **R2** / **L2** cambian de canción. El tema y el artista de la rueda se
+actualizan la próxima vez que la abras.
+
+### Título en vivo (experimental)
+
+Viene apagado. Si lo activas, el texto de la rueda cambia a la canción nueva sin cerrarla. Para eso, el payload hace
+que el juego salte un instante a la emisora vecina y vuelva. Suele funcionar, pero a veces las emisoras o sus nombres
+pueden desordenarse, así que úsalo bajo tu responsabilidad.
+
+Para activarlo, crea en la consola el archivo `/data/vi-ytm/radio/radio.txt` (por ejemplo con un cliente FTP) con esta
+línea, y reinicia el juego o vuelve a enviar el payload:
+
+```
+live_label=1
+```
+
+Para apagarlo, cámbialo a `live_label=0` o borra el archivo.
 
 ### Privacidad
 
@@ -125,7 +143,8 @@ cambiar de canción, ajustar el volumen o elegir un tema de la cola cuando quier
 | La emisora no aparece en la rueda | Comprueba la versión del juego (01.002.001). Sube a un vehículo y abre la rueda: la emisora es la **última**. Si hace falta, vuelve a enviar el payload. |
 | La página no abre | Usa la dirección exacta de la notificación y comprueba que el móvil o el ordenador están en la misma red que la PS5. |
 | «No se pudo reproducir la canción» | Prueba con otra canción. Si no suena ninguna, puede que YouTube haya cambiado algo por su parte. |
-| El título de la rueda tarda un momento | Es normal: se actualiza menos de un segundo después de cambiar de canción. Para desactivarlo, crea `/data/vi-ytm/radio/radio.txt` con la línea `live_label=0`. |
+| La rueda muestra la canción anterior | Es normal: el texto se actualiza la próxima vez que abras la rueda. Puedes probar el [título en vivo](#título-en-vivo-experimental) experimental. |
+| Se desordenan las emisoras o los nombres | Apaga el título en vivo (`live_label=0`) y reinicia el juego. |
 
 Los registros están en `/data/vi-ytm/payload.log` (integración con el juego) y `/data/vi-ytm/radio.log` (YouTube y
 reproducción).
@@ -140,7 +159,8 @@ reproducción).
 - Los mixes de artista de YouTube Music no se pueden cargar.
 - Los directos y los vídeos de más de 20 minutos no salen en la búsqueda.
 - Al reiniciar el payload se conserva la canción, pero empieza desde el principio.
-- Con la rueda abierta, la canción nueva empieza con menos de un segundo de retraso, mientras se refresca el título.
+- Con el título en vivo activado, la canción nueva empieza con menos de un segundo de retraso mientras se refresca
+  la rueda, y a veces las emisoras pueden desordenarse.
 
 ## Compilar desde el código
 
@@ -163,12 +183,17 @@ El funcionamiento interno está descrito en [docs/TECHNICAL.md](docs/TECHNICAL.m
 ## Sobre este proyecto
 
 > [!IMPORTANT]
-> **Es un proyecto personal, hecho como hobby.** Lo hice por diversión, con ayuda de inteligencia artificial (Claude,
-> de Anthropic), a partir del trabajo de *Custom radio* del proyecto VI-Patch. Lo comparto **tal cual, sin garantías**,
+> **Es un proyecto personal, hecho como hobby.** Lo hice por diversión, con ayuda de inteligencia artificial, a partir
+> del trabajo de *Custom radio* del proyecto VI-Patch. Lo comparto **tal cual, sin garantías**,
 > y **no puedo asegurar que lo vaya a seguir actualizando**. Una actualización del juego, del firmware o de YouTube
 > puede romperlo en cualquier momento. Úsalo bajo tu responsabilidad y guarda la partida antes de probarlo.
 
-Los fallos e ideas son bienvenidos como *issues*, pero las respuestas y los arreglos dependen de mi tiempo libre.
+> [!NOTE]
+> **Probablemente no lo actualice muy seguido**, porque no tengo mucho tiempo. Los fallos e ideas son bienvenidos como
+> *issues*, pero las respuestas y los arreglos dependen de ese tiempo.
+>
+> **Cualquiera es libre de modificarlo y crear versiones mejoradas**, siempre que **dé los créditos** a este proyecto
+> (y al trabajo en el que se basa) y mantenga la licencia GPL-3.0.
 
 ## Créditos y licencia
 
@@ -181,5 +206,5 @@ Miami YTRadio se apoya en el trabajo de otras personas:
 
 Detalles en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Publicado bajo la licencia [GPL-3.0](LICENSE).
 
-<sub>Proyecto no oficial hecho por un fan. No está afiliado ni respaldado por ningún editor de videojuegos, Sony ni
-Google. PlayStation, PS5, YouTube y YouTube Music son marcas de sus respectivos dueños.</sub>
+<sub>Proyecto no oficial hecho por un fan, sin relación ni respaldo de ninguna empresa. Todas las marcas pertenecen a sus
+respectivos dueños.</sub>

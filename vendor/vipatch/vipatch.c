@@ -1834,7 +1834,7 @@ static void lv_unmute_tick(void) {      /* 1.5 s after the hop ended; at once wh
      off for this game;
    - at most one hop per label text, 0.7 s apart; 2 failures = off for this game. Any read failing = nothing written.
    v2: the hop station plays OUR song while the hop runs (station bitmap, ri.c v2) and shows no song line (blank2.asm), so
-   nothing of that station is heard or seen. Both events go in one write. On by default; radio.txt live_label=0 = off. */
+   nothing of that station is heard or seen. Both events go in one write. Off by default (stations got mixed up now and then); radio.txt live_label=1 = on. */
 #define LV_EVENTS 0xE7688E0u
 #define LV_LISTEN 0x2C790E9Cull
 #define LV_SELECT 0x984750E7u
@@ -1852,11 +1852,11 @@ static void lv_reset(void) { memset(&g_lv, 0, sizeof g_lv); g_lv_cfg = -1; g_lv_
 /* vi-ytm, console 2026-12-04: R2 pressed a dozen times with the wheel open stacked a hop per song ~0.7 s apart and
    the game crashed (stations swapped, then payload.log ended mid-hop). Now: one hop for the LAST song only, once the
    text has been quiet 0.8 s; 2 s between hops; never while the previous hop's station is still playing our song; the
-   first failure turns it off for this game. radio.txt live_label=0 = off. */
+   first failure turns it off for this game. Off by default; radio.txt live_label=1 = on. */
 static int lv_cfg(void) {
     if (g_lv_cfg >= 0) return g_lv_cfg;
     FILE *f = fopen(RADIO_DIR "/radio.txt", "r"); char l[128];
-    g_lv_cfg = 1;
+    g_lv_cfg = 0;
     if (f) { while (fgets(l, sizeof l, f)) if (!strncmp(l, "live_label=", 11)) g_lv_cfg = atoi(l + 11) != 0; fclose(f); }
     lg("Radio live label: %s (radio.txt live_label=%d)", g_lv_cfg ? "on" : "off", g_lv_cfg);
     return g_lv_cfg;
