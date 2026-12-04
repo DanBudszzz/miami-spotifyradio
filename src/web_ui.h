@@ -55,6 +55,33 @@ ul.songs span{color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidde
 .note{color:var(--mute);font-size:13px}.mono{font-family:ui-monospace,Menlo,monospace}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}.kv dt{color:var(--mute)}.kv dd{margin:0}
 .steps{display:grid;gap:10px;margin:10px 0}.step{display:flex;gap:12px;align-items:flex-start}.n{width:26px;height:26px;border-radius:50%;background:rgba(30,215,96,.22);color:var(--acc);display:grid;place-items:center;font-size:13px;font-weight:800;flex:none;font-style:normal}
+.linkrow{display:flex;gap:8px;margin-top:10px}.linkrow input{flex:1;min-width:0}.linkrow button{flex:none}
+.toggle{display:flex;align-items:center;gap:10px;margin-top:16px;font-size:14px;cursor:pointer}
+.toggle input{width:20px;height:20px;accent-color:var(--acc);flex:none}
+@media (max-width:640px){
+ .wrap{padding:14px 12px 84px}
+ header{gap:10px;margin-bottom:12px}
+ .logo{width:44px;height:44px;border-radius:12px}
+ header h1{font-size:17px}header small{font-size:11px}
+ .pill{padding:6px 10px;font-size:12px}
+ .card{border-radius:16px;padding:15px;margin:12px 0}
+ .now{gap:14px;padding:15px;align-items:flex-start}
+ .cover{width:92px;height:92px;border-radius:12px;font-size:26px}
+ .title{font-size:19px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+ .artist,.album{font-size:13px}
+ .controls{gap:8px;margin-top:12px}
+ .ib{width:42px;height:42px}.big{width:52px;height:52px}
+ .vol{flex:1 1 100%;margin-left:0;justify-content:space-between}
+ input[type=range]{flex:1;width:auto}
+ .grid{grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px}
+ .tabs{width:100%;overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+ .tabs button{flex:1;padding:9px 10px;font-size:14px;white-space:nowrap}
+ ul.songs li{padding:9px 4px}
+ ul.songs img{width:44px;height:44px}
+ .qr{width:100%;max-width:230px;height:auto;aspect-ratio:1}
+ .kv{grid-template-columns:1fr;gap:2px 0}
+ .kv dt{margin-top:9px;font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+}
 a{color:var(--acc)}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(80px);background:#0d2c1e;border:1px solid var(--line);color:var(--text);padding:11px 18px;border-radius:99px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
 #toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
@@ -106,7 +133,7 @@ a{color:var(--acc)}
   <p class="err" id="loginErr"></p>
 </section>
 
-<div class="tabs" id="tabs"><button data-tab="pl" class="sel" data-i18n="tabPl">My playlists</button><button data-tab="find" data-i18n="tabFind">Search</button><button data-tab="phone" data-i18n="tabPhone">My phone</button></div>
+<div class="tabs" id="tabs"><button data-tab="pl" class="sel" data-i18n="tabPl">My playlists</button><button data-tab="find" data-i18n="tabFind">Search</button><button data-tab="phone" data-i18n="tabPhone">The console</button></div>
 
 <section class="card" id="pl"><div class="grid" id="playlists"></div><p class="note" id="plState"></p></section>
 
@@ -114,31 +141,36 @@ a{color:var(--acc)}
   <input type="search" id="q" placeholder="Song or artist" data-i18n-ph="qPh" autocomplete="off">
   <p class="note" id="findState" style="margin:8px 0 0"></p>
   <ul class="songs" id="songs"></ul>
+  <div class="linkrow">
+    <input type="url" id="link" placeholder="Spotify link: song, album or playlist" data-i18n-ph="linkPh" spellcheck="false" autocomplete="off">
+    <button id="linkGo" data-i18n="playLink">Play</button>
+  </div>
 </section>
 
 <section class="card hidden" id="phone">
-  <h2 data-i18n="phoneTitle">Your phone provides the audio</h2>
-  <p class="sub" data-i18n="phoneSub">Spotify no longer gives audio keys to third-party clients, so the console cannot fetch the songs. Your phone plays them and streams the sound over Wi-Fi: the in-game radio sounds the same, and L2/R2 change songs.</p>
+  <h2 data-i18n="phoneTitle">The console plays it</h2>
+  <p class="sub" data-i18n="phoneSub">Spotify refuses audio keys to third-party clients, so nothing here decodes Spotify itself. The console looks each song up on YouTube, downloads it, decodes it and feeds the game's radio. Your phone is only the remote.</p>
   <dl class="kv">
-    <dt data-i18n="castState">Link</dt><dd id="castState">—</dd>
-    <dt data-i18n="castPeer">Phone</dt><dd id="castPeer">—</dd>
-    <dt data-i18n="castFormat">Format</dt><dd id="castFormat">—</dd>
-    <dt data-i18n="castFrames">Audio received</dt><dd id="castFrames">—</dd>
-    <dt data-i18n="castDrop">Dropped</dt><dd id="castDrop">—</dd>
-    <dt data-i18n="port">Port</dt><dd class="mono">9100/tcp</dd>
+    <dt data-i18n="engState">Radio</dt><dd id="engState">—</dd>
+    <dt data-i18n="engTrack">Song</dt><dd id="engTrack">—</dd>
+    <dt data-i18n="engTime">Position</dt><dd id="engTime">—</dd>
+    <dt data-i18n="castState">Phone link</dt><dd id="castState">—</dd>
+    <dt data-i18n="port">Port</dt><dd class="mono">9201/tcp</dd>
   </dl>
   <div class="steps" style="margin-top:16px">
-    <div class="step"><i class="n">1</i><div data-i18n="phone1">Open Spotify on your phone, pick a song and press play.</div></div>
-    <div class="step"><i class="n">2</i><div data-i18n="phone2">With ps5-cast-sender running (or your own PCM sender) the audio reaches the console.</div></div>
-    <div class="step"><i class="n">3</i><div data-i18n="phone3">In the game, get in a car and pick the last station on the wheel.</div></div>
+    <div class="step"><i class="n">1</i><div data-i18n="phone1">Tap a playlist or a song on this page.</div></div>
+    <div class="step"><i class="n">2</i><div data-i18n="phone2">The console finds the song on YouTube, downloads it and decodes it: a few seconds, then the radio starts.</div></div>
+    <div class="step"><i class="n">3</i><div data-i18n="phone3">In the game, get in a car and pick the last station on the wheel. L2/R2 change songs.</div></div>
   </div>
-  <p class="note" data-i18n="phoneNote">The playlists and search here tell your Spotify to play: if Spotify is not open on the phone, nothing sounds.</p>
+  <label class="toggle"><input type="checkbox" id="stream"><span data-i18n="streamLabel">Start playing while the song downloads</span></label>
+  <p class="note" data-i18n="streamNote" style="margin:6px 0 0">On: the radio starts a second or two after you tap a song. Off: the whole song is fetched and decoded first, which is slower to start and uses more memory.</p>
+  <p class="note" data-i18n="phoneNote">The audio comes from the console, not from your phone: this page can be closed once the queue starts.</p>
 </section>
 </div>
 <div id="toast"></div>
 <script>
 const T={
-en:{now:"Now on the radio",volume:"Volume",connectTitle:"Connect your Spotify",connectSub:"Sign in on your phone or computer: the session stays on the PS5 and renews itself.",connect:"Connect with Spotify",pasteSummary:"I signed in on my phone and have the return address",pasteHelp:"Paste the address Spotify sent you to (it starts with http://127.0.0.1:9201/callback). Only the code is used, checked against this console.",send:"Send",tabPl:"My playlists",tabFind:"Search",tabPhone:"My phone",setupTitle:"First, a Spotify app",setupSub:"Every install uses its own free Spotify app (the console cannot keep a shared secret). It takes a minute, once.",setup1:"Open developer.spotify.com/dashboard and create an app. Any name, type Web.",setup2:"Under Redirect URIs add exactly:",setup3:"Tick Web API, save, and paste the Client ID here.",save:"Save",qPh:"Song or artist",clientPh:"Client ID (32 characters)",prev:"Previous",next:"Next",playPause:"Play or pause",port:"Port",phoneTitle:"Your phone provides the audio",phoneSub:"Spotify no longer gives audio keys to third-party clients, so the console cannot fetch the songs. Your phone plays them and streams the sound over Wi-Fi: the in-game radio sounds the same, and L2/R2 change songs.",castState:"Link",castPeer:"Phone",castFormat:"Format",castFrames:"Audio received",castDrop:"Dropped",phone1:"Open Spotify on your phone, pick a song and press play.",phone2:"With ps5-cast-sender running (or your own PCM sender) the audio reaches the console.",phone3:"In the game, get in a car and pick the last station on the wheel.",phoneNote:"The playlists and search here tell your Spotify to play: if Spotify is not open on the phone, nothing sounds.",signedOut:"No account",signedIn:"Connected",waiting:"Waiting",paused:"Paused",playing:"Playing",noPl:"Could not load the playlists.",loading:"Loading…",noResults:"Nothing found.",browser:"Scan this with your phone, sign in, and when the page fails to come back copy the address (it starts with http://127.0.0.1:9201) and paste it below. Or open this link:",copied:"Copied",nowOn:"Playing",confirmOut:"Disconnect Spotify from this console?",off:"Disconnect",phoneReady:"Phone connected",phoneOff:"No phone",frames:"{n} s of audio",premium:"Premium",free:"Free account (listening only)",openPhone:"Open Spotify on your phone and press play so it sounds in the game."}};
+en:{now:"Now on the radio",linkPh:"Spotify link: song, album or playlist",playLink:"Play",streamLabel:"Start playing while the song downloads",streamSaved:"Saved",streamNote:"On: the radio starts a second or two after you tap a song. Off: the whole song is fetched and decoded first, which is slower to start and uses more memory.",engState:"Radio",engTrack:"Song",engTime:"Position",volume:"Volume",connectTitle:"Connect your Spotify",connectSub:"Sign in on your phone or computer: the session stays on the PS5 and renews itself.",connect:"Connect with Spotify",pasteSummary:"I signed in on my phone and have the return address",pasteHelp:"Paste the address Spotify sent you to (it starts with http://127.0.0.1:9201/callback). Only the code is used, checked against this console.",send:"Send",tabPl:"My playlists",tabFind:"Search",tabPhone:"The console",setupTitle:"First, a Spotify app",setupSub:"Every install uses its own free Spotify app (the console cannot keep a shared secret). It takes a minute, once.",setup1:"Open developer.spotify.com/dashboard and create an app. Any name, type Web.",setup2:"Under Redirect URIs add exactly:",setup3:"Tick Web API, save, and paste the Client ID here.",save:"Save",qPh:"Song or artist",clientPh:"Client ID (32 characters)",prev:"Previous",next:"Next",playPause:"Play or pause",port:"Port",phoneTitle:"The console plays it",phoneSub:"Spotify refuses audio keys to third-party clients, so nothing here decodes Spotify itself. The console looks each song up on YouTube, decodes it and feeds the game's radio. Your phone is not needed once the queue starts.",castState:"Phone link",castPeer:"Phone",castFormat:"Format",castFrames:"Audio received",castDrop:"Dropped",phone1:"Tap a playlist or a song on this page.",phone2:"The console finds the song on YouTube, decodes it and feeds the radio: a few seconds for the first one.",phone3:"In the game, get in a car and pick the last station on the wheel. L2/R2 change songs.",phoneNote:"The audio comes from the console, not from your phone: this page can be closed once the queue starts.",signedOut:"No account",signedIn:"Connected",waiting:"Waiting",paused:"Paused",playing:"Playing",noPl:"Could not load the playlists.",loading:"Loading…",noResults:"Nothing found.",browser:"Scan this with your phone, sign in, and when the page fails to come back copy the address (it starts with http://127.0.0.1:9201) and paste it below. Or open this link:",copied:"Copied",nowOn:"Playing",confirmOut:"Disconnect Spotify from this console?",off:"Disconnect",phoneReady:"Phone connected",phoneOff:"Not used",ready:"Ready",frames:"{n} s of audio",premium:"Premium",free:"Free account (listening only)",openPhone:"Open Spotify on your phone and press play so it sounds in the game.",songs:"songs"}};
 let LANG='en',S=null,loadedPl=false,tab='pl',findN=0;
 const $=id=>document.getElementById(id);
 const t=k=>(T[LANG]&&T[LANG][k])||T.en[k]||k;
@@ -146,6 +178,7 @@ function toast(m){let e=$('toast');e.textContent=m;e.classList.add('on');clearTi
 async function post(path,obj){let r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-VI-SPR':'1'},cache:'no-store',body:JSON.stringify(obj||{})});let j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error(j.error||('HTTP '+r.status));return j;}
 function fail(e){toast(e.message||String(e));}
 function fmtFrames(n){return t('frames').replace('{n}',(n/48000).toFixed(1));}
+function clock(ms){ms=Math.max(0,ms|0);let m=Math.floor(ms/60000),s=Math.floor(ms%60000/1000);return m+':'+(s<10?'0':'')+s;}
 function applyLang(){
  document.documentElement.lang=LANG;
  document.querySelectorAll('[data-i18n]').forEach(e=>{const k=e.dataset.i18n;if(t(k))e.textContent=t(k);});
@@ -163,6 +196,8 @@ $('loginBtn').onclick=()=>post('/api/account/login').then(j=>{
 $('pasteGo').onclick=()=>post('/api/account/token',{query:$('paste').value.trim()}).then(()=>{toast('OK');$('loginErr').textContent='';}).catch(e=>$('loginErr').textContent=e.message);
 document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>post('/api/action',{action:b.dataset.action}).catch(fail));
 $('bPlay').onclick=()=>post('/api/action',{action:(S&&!S.paused)?'pause':'resume'}).catch(fail);
+$('linkGo').onclick=()=>{let v=$('link').value.trim();if(!v)return;$('linkGo').disabled=true;post('/api/playnow',{uri:v}).then(()=>{toast(t('nowOn'));$('link').value='';}).catch(fail).finally(()=>$('linkGo').disabled=false);};
+$('stream').onchange=()=>post('/api/engine',{stream:$('stream').checked}).then(()=>toast(t('streamSaved'))).catch(fail);
 $('volume').onchange=e=>post('/api/action',{action:'volume',value:+e.target.value}).catch(fail);
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('sel',x===b));['pl','find','phone'].forEach(id=>$(id).classList.toggle('hidden',id!==tab));if(tab==='pl'&&!loadedPl)playlists();if(tab==='find')$('q').focus();});
 async function playlists(){
@@ -174,7 +209,7 @@ async function playlists(){
    let img=document.createElement(p.image?'img':'div');img.className=p.image?'':'ph';
    if(p.image){img.loading='lazy';img.src=p.image;}else img.textContent='♪';
    let n=document.createElement('b');n.textContent=p.title;
-   let s=document.createElement('span');s.textContent=(p.owner?p.owner+' · ':'')+(p.tracks||0);
+   let s=document.createElement('span');s.textContent=p.tracks>0?(p.tracks+' '+t('songs')):(p.owner||'Spotify');
    b.append(img,n,s);
    b.onclick=()=>post('/api/load',{uri:'spotify:playlist:'+p.id,name:p.title}).then(()=>toast(t('nowOn')+': '+p.title)).catch(fail);
    box.appendChild(b);});
@@ -205,13 +240,14 @@ async function update(){
   $('err').textContent=s.error||a.error||'';
   setCover(s.cover||'');
   $('playIcon').innerHTML=s.paused?'<path d="M8 5v14l11-7z"/>':'<path d="M7 5h4v14H7zm6 0h4v14h-4z"/>';
+  if($('stream'))$('stream').checked=!!s.stream;
   $('volume').value=s.volume;
+  let e=s.engine||{};
+  $('engState').textContent=e.active?(e.state||t('playing')):(a.signed_in?t('ready'):'—');
+  $('engTrack').textContent=e.active&&e.total?((e.index+1)+' / '+e.total+' · '+(s.title||'—')):'—';
+  $('engTime').textContent=e.active?(clock(e.position)+(e.length?' / '+clock(e.length):'')):'—';
   $('castState').textContent=c.connected?t('phoneReady'):t('phoneOff');
-  $('castState').style.color=c.connected?'var(--ok)':'var(--warn)';
-  $('castPeer').textContent=c.peer||'—';
-  $('castFormat').textContent=c.rate?(c.rate+' Hz · '+(c.channels||2)+' ch'):'—';
-  $('castFrames').textContent=c.frames?fmtFrames(c.frames):'—';
-  $('castDrop').textContent=c.dropped?String(c.dropped):'0';
+  $('castState').style.color=c.connected?'var(--ok)':'var(--mute)';
   if(a.signed_in&&tab==='pl'&&!loadedPl&&!a.error)playlists();
  }catch(e){}
 }

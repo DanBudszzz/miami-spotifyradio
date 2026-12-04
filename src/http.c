@@ -38,8 +38,8 @@ static void dechunk(char *body, size_t *len) {
     *len = (size_t)(out - body);
 }
 
-int http_request(const char *method, const char *host, const char *path, const char *headers,
-                 const char *body, size_t body_len, http_reply *out) {
+static int one_request(const char *method, const char *host, const char *path, const char *headers,
+                       const char *body, size_t body_len, size_t max_bytes, http_reply *out) {
     memset(out, 0, sizeof *out);
     out->status = -1;
     char head[4096], body_head[128] = "";
@@ -50,7 +50,7 @@ int http_request(const char *method, const char *host, const char *path, const c
         snprintf(body_head, sizeof body_head, "Content-Length: %zu\r\n", body_len);
     }
     int n = snprintf(head, sizeof head,
-                     "%s %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: %s\r\nAccept: application/json\r\n"
+                     "%s %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: %s\r\nAccept: */*\r\n"
                      "Connection: close\r\n%s%s\r\n",
                      method, path, host, USER_AGENT, body_head, headers ? headers : "");
     if (n <= 0 || (size_t)n >= sizeof head)
@@ -69,31 +69,68 @@ int http_request(const char *method, const char *host, const char *path, const c
         return -1;
     }
 
-    size_t len = 0, cap = 16384;
+    if (max_bytes < 16384)
+        max_bytes = 16384;
+    size_t cap = 32768, len = 0, want = 0;
+    int have_head = 0;
     char *buf = malloc(cap);
-    for (int r; buf; len += (size_t)r) {
-        if (cap - len < 4096) {
-            if (cap >= HTTP_MAX_REPLY) {
-                LOG("http: reply from %s over %d MiB", host, HTTP_MAX_REPLY >> 20);
-                free(buf);
-                buf = NULL;
+    for (; buf; ) {
+        if (len + 4096 >= cap) {
+            size_t next = cap * 2;
+            if (next > max_bytes + 16384)
+                next = max_bytes + 16384;
+            if (next <= cap) {
+                LOG("http: reply from %s over %zu bytes", host, max_bytes);
                 break;
             }
-            char *p = realloc(buf, cap *= 2);
+            char *p = realloc(buf, next);
             if (!p) {
                 free(buf);
                 buf = NULL;
                 break;
             }
             buf = p;
+            cap = next;
         }
-        if ((r = tls_read(&c, buf + len, cap - len - 1)) <= 0)
+        int r = tls_read(&c, buf + len, cap - len - 1);
+        if (r <= 0)
+            break;
+        len += (size_t)r;
+        buf[len] = 0;
+        if (!have_head) {
+            char *sep = strstr(buf, "\r\n\r\n");
+            if (sep) {
+                char hdrs[4096];
+                size_t hn = (size_t)(sep - buf);
+                if (hn >= sizeof hdrs)
+                    hn = sizeof hdrs - 1;
+                memcpy(hdrs, buf, hn);
+                hdrs[hn] = 0;
+                char *loc = find_header(hdrs, "Location");
+                if (loc) {
+                    while (*loc == ' ')
+                        loc++;
+                    size_t k = strcspn(loc, "\r\n");
+                    if (k >= sizeof out->location)
+                        k = sizeof out->location - 1;
+                    memcpy(out->location, loc, k);
+                    out->location[k] = 0;
+                }
+                char *cl = find_header(hdrs, "Content-Length");
+                if (cl) {
+                    unsigned long long v = strtoull(cl, NULL, 10);
+                    want = (size_t)(sep - buf) + 4;
+                    want += (v <= max_bytes) ? (size_t)v : max_bytes;
+                }
+                have_head = 1;
+            }
+        }
+        if (have_head && want && len >= want)
             break;
     }
     tls_close(&c);
-    if (!buf)
+    if (!buf || !len)
         return -1;
-    buf[len] = 0;
     char *sep = strstr(buf, "\r\n\r\n");
     if (!sep || sscanf(buf, "HTTP/%*s %d", &out->status) != 1) {
         LOG("http: bad reply from %s", host);
@@ -101,9 +138,14 @@ int http_request(const char *method, const char *host, const char *path, const c
         out->status = -1;
         return -1;
     }
-    *sep = 0; // headers only, for the search below
+    char head_copy[4096];
+    size_t hn = (size_t)(sep - buf);
+    if (hn >= sizeof head_copy)
+        hn = sizeof head_copy - 1;
+    memcpy(head_copy, buf, hn);
+    head_copy[hn] = 0;
     int chunked = 0;
-    char *te = find_header(buf, "Transfer-Encoding");
+    char *te = find_header(head_copy, "Transfer-Encoding");
     if (te && !strncasecmp(te, " chunked", 8))
         chunked = 1;
     char *p = sep + 4;
@@ -114,6 +156,47 @@ int http_request(const char *method, const char *host, const char *path, const c
     if (chunked)
         dechunk(out->body, &out->len);
     return 0;
+}
+
+int http_request_ex(const char *method, const char *host, const char *path, const char *headers,
+                    const char *body, size_t body_len, size_t max_bytes, int follow, http_reply *out) {
+    char c_host[256], c_path[3072], c_method[8];
+    snprintf(c_host, sizeof c_host, "%s", host);
+    snprintf(c_path, sizeof c_path, "%s", path);
+    snprintf(c_method, sizeof c_method, "%s", method);
+    const char *c_body = body;
+    size_t c_len = body_len;
+    for (int hop = 0; hop < 5; hop++) {
+        if (one_request(c_method, c_host, c_path, headers, c_body, c_len, max_bytes, out) != 0)
+            return -1;
+        if (!follow || hop == 4)
+            return 0;
+        int st = out->status;
+        if (!((st >= 301 && st <= 303) || st == 307 || st == 308) || !out->location[0])
+            return 0;
+        char url[4096];
+        if (!strncmp(out->location, "https://", 8))
+            snprintf(url, sizeof url, "%s", out->location);
+        else if (out->location[0] == '/')
+            snprintf(url, sizeof url, "https://%s%s", c_host, out->location);
+        else
+            return 0;
+        if (http_split_url(url, c_host, c_path) != 0)
+            return 0;
+        http_reply_free(out);
+        if (st == 303 || ((st == 301 || st == 302) && strcmp(c_method, "GET"))) {
+            snprintf(c_method, sizeof c_method, "GET");
+            c_body = NULL;
+            c_len = 0;
+        }
+        LOG("http: %d -> %s%s", st, c_host, c_path);
+    }
+    return 0;
+}
+
+int http_request(const char *method, const char *host, const char *path, const char *headers,
+                 const char *body, size_t body_len, http_reply *out) {
+    return http_request_ex(method, host, path, headers, body, body_len, HTTP_MAX_REPLY, 0, out);
 }
 
 void http_reply_free(http_reply *r) {

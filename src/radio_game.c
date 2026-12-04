@@ -3,6 +3,10 @@
 #define main vipatch_original_main_unused
 #include "../vendor/vipatch/vipatch.c"
 #undef main
+/* the fork keeps its state in vi-spr; the upstream include names vi-ytm, where a fresh console has
+   no directory (fopen failed and the log of the radio side was lost) */
+#undef DIR_
+#define DIR_ "/data/vi-spr"
 #include <pthread.h>
 #include "radio_game.h"
 #include "namehook.h"
@@ -57,7 +61,7 @@ static int name_install(void){
  static const uint8_t orig[8]={0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56};
  uint8_t cur[8],jmp[8],old_jmp[8];name_jmp(jmp,NAME_CAVE);name_jmp(old_jmp,NAME_CAVE_OLD);
  if(phys_rw(site,cur,8,0)){lg("radio name: lookup site unreadable");return 0;}
- if(memcmp(cur,orig,8)&&memcmp(cur,jmp,8)&&memcmp(cur,old_jmp,8)){lg("radio name: lookup occupied by another patch; left alone");return 0;}
+ if(memcmp(cur,orig,8)&&memcmp(cur,jmp,8)&&memcmp(cur,old_jmp,8)){lg("radio name: lookup occupied by another patch; left alone: site %x bytes %02x %02x %02x %02x %02x %02x %02x %02x (base %llx)",NAME_SITE,cur[0],cur[1],cur[2],cur[3],cur[4],cur[5],cur[6],cur[7],(unsigned long long)g_base);return 0;}
  uint8_t have[sizeof NAME_CODE];if(phys_rw(cave,have,sizeof have,0)){lg("radio name: cave unreadable");return 0;}
  if(memcmp(have,NAME_CODE,sizeof have)){
   if(!memcmp(cur,jmp,8)){lg("radio name: site jumps to a cave with other code: left alone");return 0;}
@@ -66,6 +70,21 @@ static int name_install(void){
  }
  if(memcmp(cur,jmp,8)){static const uint8_t z[0x10];phys_rw(g_base+CAP_RES,(void*)z,sizeof z,1);if(phys_rw(site,jmp,8,1)){lg("radio name: site write failed");return 0;}}
  g_rc_cap=2;lg("radio name: real text object capture on (site %x -> %x)%s",NAME_SITE,NAME_CAVE,memcmp(cur,old_jmp,8)?"":", old fake-object hook replaced");return 1;
+}
+/* An earlier payload (or the previous launch of this one) may have left the capture jump in the game.
+   Its cave is still there, so adopt it instead of installing a second hook over it. */
+static int capture_adopt(void){
+ uint8_t site[8];
+ if(phys_rw(g_base+CAP_SITE,site,8,0)||memcmp(site,CAP_SITE_NEW,8))return 0;
+ g_rc_cap=1;lg("radio name: capture left by an earlier payload adopted");
+ return 1;
+}
+/* The vendored VI-Patch has its own capture cave (site -> CAP_CAVE); when that jump is in place the label
+   works through rc_cap_install/rc_cap_poll and the fork's cave must not touch the site. */
+static int capture_pending(void){
+ uint8_t site[8];
+ if(phys_rw(g_base+CAP_SITE,site,8,0))return 0;
+ return !memcmp(site,CAP_SITE_NEW,8)||!memcmp(site,CAP_SITE_PAY,8);
 }
 /* First wheel view: the object is usually at the same VA every launch (lowbit); fill the slot if it is that object. */
 static void name_prefill(void){
@@ -114,7 +133,7 @@ void *radio_game_run(void *unused){
    /* a payload replaced or a game state left mid-hop by an older build: the hop station's song line back (the station
       bitmap is rewritten from zero by rbm_sync: only Custom plays our song) */
    if(ready){uint64_t z=0;phys_rw(g_base+RI_BLANK_HOP,&z,8,1);}
-   radio_attached=ready;name_ready=ready?name_install():0;
+   radio_attached=ready;name_ready=ready?(name_install()||capture_adopt()||capture_pending()):0;if(ready&&name_ready&&!g_rc_cap)lg("radio name: using the VI-Patch capture path");
    pthread_mutex_unlock(&radio_mutex);
   }
   int64_t slow=0,fast=0,icon_t=0;

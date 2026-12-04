@@ -459,7 +459,8 @@ int spotify_playlists(spotify_playlist *out, int cap, char *err, size_t errcap) 
             copy(dst->id, sizeof dst->id, js(p, "id"));
             copy(dst->name, sizeof dst->name, js(p, "name"));
             copy(dst->owner, sizeof dst->owner, js(yyjson_obj_get(p, "owner"), "display_name"));
-            yyjson_val *t = yyjson_obj_get(p, "tracks");
+            yyjson_val *t = yyjson_obj_get(p, "items");
+            if (!yyjson_is_obj(t)) t = yyjson_obj_get(p, "tracks");
             if (yyjson_is_int(yyjson_obj_get(t, "total")))
                 dst->tracks = (int)yyjson_get_int(yyjson_obj_get(t, "total"));
             image_of(yyjson_obj_get(p, "images"), dst->image, sizeof dst->image);
@@ -484,27 +485,36 @@ static void track_of(yyjson_val *t, spotify_track *dst) {
     }
     yyjson_val *album = yyjson_obj_get(t, "album");
     copy(dst->album, sizeof dst->album, js(album, "name"));
+    yyjson_val *duration = yyjson_obj_get(t, "duration_ms");
+    if (yyjson_is_int(duration))
+        dst->duration_ms = (long)yyjson_get_int(duration);
     image_of(yyjson_obj_get(album, "images"), dst->image, sizeof dst->image);
 }
 
 int spotify_search(const char *query, spotify_track *out, int cap, char *err, size_t errcap) {
     char enc[600], path[760];
     sp_url_encode(query, enc, sizeof enc);
-    snprintf(path, sizeof path, "/v1/search?type=track&limit=%d&q=%s", cap > 20 ? 20 : cap, enc);
-    http_reply r;
-    if (api("GET", path, NULL, &r, err, errcap) != 0) return -1;
-    yyjson_doc *d = yyjson_read(r.body, r.len, 0);
-    if (!d) {
-        http_reply_free(&r);
-        set_error(err, errcap, "Unreadable search answer.");
-        return -1;
-    }
-    yyjson_val *items = yyjson_obj_get(yyjson_obj_get(yyjson_doc_get_root(d), "tracks"), "items");
     int count = 0;
-    for (size_t i = 0; i < yyjson_arr_size(items) && count < cap; i++)
-        track_of(yyjson_arr_get(items, i), &out[count++]);
-    yyjson_doc_free(d);
-    http_reply_free(&r);
+    /* Spotify caps search at 10 results per call (2026); page until the list is filled. */
+    for (int offset = 0; offset < 40 && count < cap; offset += 10) {
+        snprintf(path, sizeof path, "/v1/search?type=track&limit=10&offset=%d&q=%s", offset, enc);
+        http_reply r;
+        if (api("GET", path, NULL, &r, err, errcap) != 0) return count ? count : -1;
+        yyjson_doc *d = yyjson_read(r.body, r.len, 0);
+        if (!d) {
+            http_reply_free(&r);
+            if (count) break;
+            set_error(err, errcap, "Unreadable search answer.");
+            return -1;
+        }
+        yyjson_val *items = yyjson_obj_get(yyjson_obj_get(yyjson_doc_get_root(d), "tracks"), "items");
+        size_t n = yyjson_arr_size(items);
+        for (size_t i = 0; i < n && count < cap; i++)
+            track_of(yyjson_arr_get(items, i), &out[count++]);
+        yyjson_doc_free(d);
+        http_reply_free(&r);
+        if (n < 10) break;
+    }
     return count;
 }
 
@@ -538,6 +548,188 @@ void spotify_retry_device(void) {
     }
     http_reply_free(&r);
     LOG("spotify: device %s", device_id[0] ? device_id : "(none active)");
+}
+
+
+
+/* Playlists the user follows are no longer readable through the Web API (403 since Feb 2026);
+   their public embed page still carries the first tracks as JSON. */
+static int embed_tracks(const char *id, spotify_track *out, int cap, char *err, size_t errcap) {
+    char path[256];
+    snprintf(path, sizeof path, "/embed/playlist/%s", id);
+    http_reply r;
+    if (http_request_ex("GET", "open.spotify.com", path, NULL, NULL, 0, 1 << 20, 1, &r) != 0) {
+        set_error(err, errcap, "Could not open the playlist page.");
+        return -1;
+    }
+    int count = 0;
+    char *mark = strstr(r.body, "id=\"__NEXT_DATA__\"");
+    char *from = mark ? strchr(mark, '>') : NULL;
+    char *to = from ? strstr(from, "</script>") : NULL;
+    yyjson_doc *d = from && to ? yyjson_read(from + 1, (size_t)(to - from - 1), 0) : NULL;
+    if (d) {
+        yyjson_val *root = yyjson_doc_get_root(d);
+        yyjson_val *entity = yyjson_obj_get(
+            yyjson_obj_get(yyjson_obj_get(yyjson_obj_get(yyjson_obj_get(root, "props"), "pageProps"), "state"), "data"),
+            "entity");
+        yyjson_val *list = yyjson_obj_get(entity, "trackList");
+        for (size_t i = 0; i < yyjson_arr_size(list) && count < cap; i++) {
+            yyjson_val *e = yyjson_arr_get(list, i);
+            const char *uri = js(e, "uri");
+            if (strncmp(uri, "spotify:track:", 14) != 0) continue;
+            spotify_track *dst = &out[count++];
+            memset(dst, 0, sizeof *dst);
+            copy(dst->uri, sizeof dst->uri, uri);
+            copy(dst->title, sizeof dst->title, js(e, "title"));
+            copy(dst->artist, sizeof dst->artist, js(e, "subtitle"));
+            yyjson_val *duration = yyjson_obj_get(e, "duration");
+            if (yyjson_is_int(duration)) dst->duration_ms = (long)yyjson_get_int(duration);
+            yyjson_val *art = yyjson_obj_get(e, "coverArt");
+            yyjson_val *sources = art ? yyjson_obj_get(art, "sources") : NULL;
+            yyjson_val *first = yyjson_arr_size(sources) ? yyjson_arr_get(sources, 0) : NULL;
+            if (first) copy(dst->image, sizeof dst->image, js(first, "url"));
+        }
+        yyjson_doc_free(d);
+    }
+    http_reply_free(&r);
+    if (!count) {
+        set_error(err, errcap, "Spotify shares only playlists you own; this one is not readable.");
+        return -1;
+    }
+    return count;
+}
+
+int spotify_tracks_in(const char *uri, spotify_track *out, int cap, char *err, size_t errcap) {
+    if (!uri || strncmp(uri, "spotify:", 8) != 0) {
+        set_error(err, errcap, "Not a Spotify link.");
+        return -1;
+    }
+    const char *rest = uri + 8, *colon = strchr(rest, ':');
+    if (!colon) {
+        set_error(err, errcap, "Not a Spotify link.");
+        return -1;
+    }
+    char type[24], id[64];
+    size_t tn = (size_t)(colon - rest);
+    if (tn >= sizeof type) tn = sizeof type - 1;
+    memcpy(type, rest, tn); type[tn] = 0;
+    snprintf(id, sizeof id, "%s", colon + 1);
+    char *q = strchr(id, '?');
+    if (q) *q = 0;
+    if (strcmp(type, "playlist") == 0 && strcmp(id, "liked") == 0) {
+        snprintf(type, sizeof type, "collection");
+        snprintf(id, sizeof id, "tracks");
+    }
+    if (!id[0]) {
+        set_error(err, errcap, "The link has no id.");
+        return -1;
+    }
+    if (strcmp(type, "track") == 0) {
+        char path[160];
+        snprintf(path, sizeof path, "/v1/tracks/%s", id);
+        http_reply r;
+        if (api("GET", path, NULL, &r, err, errcap) != 0) return -1;
+        yyjson_doc *d = yyjson_read(r.body, r.len, 0);
+        if (!d) {
+            http_reply_free(&r);
+            set_error(err, errcap, "Unreadable track answer.");
+            return -1;
+        }
+        if (cap > 0) track_of(yyjson_doc_get_root(d), &out[0]);
+        yyjson_doc_free(d);
+        http_reply_free(&r);
+        return cap > 0 ? 1 : 0;
+    }
+    if (strcmp(type, "album") == 0) {
+        char path[200];
+        snprintf(path, sizeof path, "/v1/albums/%s?limit=50", id);
+        http_reply r;
+        if (api("GET", path, NULL, &r, err, errcap) != 0) return -1;
+        yyjson_doc *d = yyjson_read(r.body, r.len, 0);
+        if (!d) {
+            http_reply_free(&r);
+            set_error(err, errcap, "Unreadable album answer.");
+            return -1;
+        }
+        yyjson_val *root = yyjson_doc_get_root(d);
+        char image[512] = "";
+        image_of(yyjson_obj_get(root, "images"), image, sizeof image);
+        yyjson_val *items = yyjson_obj_get(yyjson_obj_get(root, "tracks"), "items");
+        int count = 0;
+        for (size_t i = 0; i < yyjson_arr_size(items) && count < cap; i++) {
+            track_of(yyjson_arr_get(items, i), &out[count]);
+            copy(out[count].image, sizeof out[count].image, image);
+            count++;
+        }
+        yyjson_doc_free(d);
+        http_reply_free(&r);
+        return count;
+    }
+    if (!strcmp(type, "collection") && !strcmp(id, "tracks")) {
+        /* Liked Songs; the page's own id "liked" maps here too. */
+        int count = 0;
+        for (int offset = 0; offset < 400 && count < cap; offset += 50) {
+            char path[128];
+            snprintf(path, sizeof path, "/v1/me/tracks?limit=50&offset=%d", offset);
+            http_reply r;
+            if (api("GET", path, NULL, &r, err, errcap) != 0) return count ? count : -1;
+            yyjson_doc *d = yyjson_read(r.body, r.len, 0);
+            if (!d) {
+                http_reply_free(&r);
+                break;
+            }
+            yyjson_val *items = yyjson_obj_get(yyjson_doc_get_root(d), "items");
+            size_t n = yyjson_arr_size(items);
+            for (size_t i = 0; i < n && count < cap; i++)
+                track_of(yyjson_obj_get(yyjson_arr_get(items, i), "track"), &out[count++]);
+            yyjson_doc_free(d);
+            http_reply_free(&r);
+            if (n < 50) break;
+        }
+        if (!count) set_error(err, errcap, "No liked songs yet.");
+        return count;
+    }
+    if (strcmp(type, "playlist") != 0) {
+        set_error(err, errcap, "Pick a playlist, an album or a song.");
+        return -1;
+    }
+    int count = 0;
+    /* Spotify renamed the playlist entries endpoint from /tracks to /items (and the song moved
+       from "track" to "item"). It now answers only for playlists the user owns or collaborates on;
+       followed ones fall back to the public embed page. */
+    for (int offset = 0; offset < 200 && count < cap; offset += 50) {
+        char path[220];
+        snprintf(path, sizeof path, "/v1/playlists/%s/items?limit=50&offset=%d", id, offset);
+        http_reply r;
+        if (api("GET", path, NULL, &r, err, errcap) != 0) {
+            if (offset == 0) {
+                int n = embed_tracks(id, out, cap, err, errcap);
+                if (n > 0) { err[0] = 0; return n; }
+            }
+            return count ? count : -1;
+        }
+        yyjson_doc *d = yyjson_read(r.body, r.len, 0);
+        if (!d) {
+            http_reply_free(&r);
+            set_error(err, errcap, "Unreadable playlist tracks.");
+            return count ? count : -1;
+        }
+        yyjson_val *items = yyjson_obj_get(yyjson_doc_get_root(d), "items");
+        size_t n = yyjson_arr_size(items);
+        for (size_t i = 0; i < n && count < cap; i++) {
+            yyjson_val *entry = yyjson_arr_get(items, i);
+            yyjson_val *t = yyjson_obj_get(entry, "item");
+            if (!t) t = yyjson_obj_get(entry, "track");
+            if (!t || !strstr(js(t, "uri"), "spotify:track:")) continue;
+            track_of(t, &out[count++]);
+        }
+        yyjson_doc_free(d);
+        http_reply_free(&r);
+        if (n < 50) break;
+    }
+    if (!count)
+        set_error(err, errcap, "That playlist has no playable songs.");
+    return count;
 }
 
 int spotify_now_refresh(spotify_now *out) {

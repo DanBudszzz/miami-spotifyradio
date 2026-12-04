@@ -21,6 +21,7 @@ typedef struct {
     unsigned long long frames;      // accepted by the game's ring buffer
     unsigned long long dropped;     // the ring was full
     unsigned long long bytes;       // received
+    unsigned peak;                  // loudest sample since the client connected, 0 = silence
     int last_rx_ms;                 // since the last byte, -1 = never
 } ingest_stats;
 

@@ -25,6 +25,7 @@ typedef struct {
     char artist[192];
     char album[192];
     char image[512];
+    long duration_ms;
 } spotify_track;
 
 typedef struct {
@@ -66,6 +67,8 @@ int spotify_signed_in(void);
 const char *spotify_token(void);              // refreshed when it is about to expire
 int spotify_me(char *err, size_t errcap);
 int spotify_playlists(spotify_playlist *out, int cap, char *err, size_t errcap);
+/* The tracks of a playlist, album or single track URI, in order (up to cap). */
+int spotify_tracks_in(const char *uri, spotify_track *out, int cap, char *err, size_t errcap);
 int spotify_search(const char *query, spotify_track *out, int cap, char *err, size_t errcap);
 int spotify_now_refresh(spotify_now *out);
 int spotify_play(const char *uri, char *err, size_t errcap);

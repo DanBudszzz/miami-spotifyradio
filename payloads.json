@@ -6,10 +6,11 @@
       "name": "Miami SpotifyRadio",
       "filename": "miami-spotifyradio.elf",
       "url": "https://github.com/DanBudszzz/miami-spotifyradio/releases/latest/download/miami-spotifyradio.elf",
-      "version": "v0.1.1",
+      "version": "v0.2.0",
       "last_update": "2026-12-04",
-      "description": "Miami Simulator PPSA38500 01.002.001: Spotify as a new station on the radio wheel. Your phone plays, the console mixes the PCM into the game; playlists, search and live title from the Spotify Web API. Set it up at http://<PS5-IP>:9201.",
+      "description": "Miami Simulator PPSA38500 01.002.001: Spotify as a new station on the radio wheel. The console finds each track on YouTube, decodes it with FFmpeg and feeds the game's radio, so no phone is needed after login; playlists, search and live title from the Spotify Web API. Set it up at http://<PS5-IP>:9201.",
       "category": "Music",
+      "checksum": "21ce411dd865a4abf013d86f9f2eabdbf6efcbfa703f2332a00d0ce4aaac94e5",
       "author": "DanBudszzz (fork of Miami YTRadio by tepaseointenso)",
       "details_url": "https://raw.githubusercontent.com/DanBudszzz/miami-spotifyradio/main/README.md",
       "source": "https://github.com/DanBudszzz/miami-spotifyradio"

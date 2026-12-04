@@ -21,6 +21,7 @@ static int listen_port, client_fd = -1, listening;
 static char peer[64];
 static unsigned in_rate = 48000, in_channels = 2;
 static unsigned long long frames_in, dropped_in, bytes_in;
+static unsigned peak_in;
 static struct timespec last_rx;
 
 static int now_ms(void) {
@@ -50,6 +51,7 @@ ingest_stats ingest_status(void) {
     s.frames = frames_in;
     s.dropped = dropped_in;
     s.bytes = bytes_in;
+    s.peak = peak_in;
     s.last_rx_ms = ms_since_last_rx();
     pthread_mutex_unlock(&lock);
     return s;
@@ -125,8 +127,15 @@ static void serve(int fd) {
         if (frames) {
             size_t made = pcm_convert(&pcm, inbuf, frames, rate, channels, outbuf, 20000);
             if (made) {
+                unsigned pk = 0;
+                for (size_t i = 0; i < made * 2; i++) {
+                    int v = outbuf[i];
+                    if (v < 0) v = -v;
+                    if ((unsigned)v > pk) pk = (unsigned)v;
+                }
                 int pushed = radio_pcm_push(outbuf, made);
                 pthread_mutex_lock(&lock);
+                if (pk > peak_in) peak_in = pk;
                 bytes_in += (unsigned long long)got;
                 bytes += (unsigned long long)got;
                 if (pushed > 0) {
@@ -180,6 +189,7 @@ static void *server(void *unused) {
         client_fd = c;
         snprintf(peer, sizeof peer, "%s", ip);
         frames_in = dropped_in = bytes_in = 0;
+        peak_in = 0;
         pthread_mutex_unlock(&lock);
         send(c, "CMD:HELLO\n", 10, MSG_NOSIGNAL);
         serve(c);

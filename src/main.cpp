@@ -1,6 +1,7 @@
 /* Miami SpotifyRadio: service, web page, Spotify account, phone audio ingress and game radio.
    The payload never decodes Spotify audio (Spotify refuses audio keys to third-party clients); the phone
    plays the music and streams PCM to ingest.c. See docs/DRM.md. */
+#include "engine.h"
 #include "ingest.h"
 #include "lang.h"
 #include "homeapp.h"
@@ -40,6 +41,7 @@ static const int CAST_PORT = 9100;
 static std::mutex mutex_;
 static std::string uri_, name_, state_, error_, title_, artist_, cover_;
 static int volume_ = 100;
+static int stream_ = 1;   /* 1 = start while downloading (default), 0 = fetch the whole song first */
 static bool paused_ = true;
 static spotify_now now_;
 static std::atomic<unsigned> device_retry{0};
@@ -86,7 +88,8 @@ static std::string url_decode(const std::string &s) {
 /* ---------------------------------------------------------------- settings */
 
 static void save_locked() {
-    std::string s = "{\"uri\":" + quote(uri_) + ",\"volume\":" + std::to_string(volume_) + ",\"name\":" + quote(name_) + "}";
+    std::string s = "{\"uri\":" + quote(uri_) + ",\"volume\":" + std::to_string(volume_) +
+                    ",\"stream\":" + std::to_string(stream_) + ",\"name\":" + quote(name_) + "}";
     std::string path = std::string(ROOT) + "/settings.json";
     FILE *f = fopen((path + ".tmp").c_str(), "w");
     if (!f) return;
@@ -108,8 +111,10 @@ static void load_settings() {
     name_ = js(r, "name");
     auto *v = yyjson_obj_get(r, "volume");
     if (yyjson_is_int(v)) volume_ = std::max(0, std::min(200, (int)yyjson_get_int(v)));
+    auto *st = yyjson_obj_get(r, "stream");
+    if (yyjson_is_int(st)) stream_ = yyjson_get_int(st) != 0;
     yyjson_doc_free(d);
-    radio_station_name(name_.empty() ? "Spotify" : name_.c_str());
+    radio_station_name("Spotify");
 }
 
 /* ---------------------------------------------------------------- actions */
@@ -129,6 +134,17 @@ static void action(const std::string &what, int value) {
         radio_volume(volume_);
         save_locked();
         return;
+    }
+    {
+        engine_snapshot en = engine_status();
+        if (en.active && (what == "next" || what == "prev" || what == "pause" || what == "resume")) {
+            if (what == "next") engine_next(1);
+            else if (what == "prev") engine_next(-1);
+            else engine_pause(what == "pause");
+            set_state(engine_status().state);
+            LOG("action %s: console-side engine", what.c_str());
+            return;
+        }
     }
     const char *api_action = what == "resume" ? "resume" : what.c_str();
     if (spotify_signed_in()) {
@@ -153,13 +169,69 @@ static void action(const std::string &what, int value) {
     error_ = err;
 }
 
-static void play_uri(const std::string &uri, const std::string &hint) {
+
+/* A link as copied from Spotify ("https://open.spotify.com/track/ID?si=...", also the /intl-de/
+   form) and a spotify: URI both name the same thing. */
+static std::string spotify_uri(const std::string &raw) {
+    std::string s = raw;
+    size_t q = s.find_first_of("?#");
+    if (q != std::string::npos) s = s.substr(0, q);
+    while (!s.empty() && (s.back() == ' ' || s.back() == '/')) s.pop_back();
+    size_t at = s.find("open.spotify.com/");
+    if (at == std::string::npos) return s;
+    std::string tail = s.substr(at + 17);
+    if (tail.rfind("intl-", 0) == 0) {
+        size_t slash = tail.find('/');
+        if (slash == std::string::npos) return s;
+        tail = tail.substr(slash + 1);
+    }
+    if (tail.rfind("embed/", 0) == 0) tail = tail.substr(6);
+    size_t slash = tail.find('/');
+    if (slash == std::string::npos || slash == 0 || slash + 1 >= tail.size()) return s;
+    std::string kind = tail.substr(0, slash), id = tail.substr(slash + 1);
+    if (kind != "track" && kind != "album" && kind != "playlist") return s;
+    if (id.find('/') != std::string::npos) id = id.substr(0, id.find('/'));
+    return "spotify:" + kind + ":" + id;
+}
+
+static void play_uri(const std::string &raw, const std::string &hint) {
+    const std::string uri = spotify_uri(raw);
     if (uri.rfind("spotify:", 0) != 0) {
         std::lock_guard<std::mutex> lock(mutex_);
         error_ = L("Not a Spotify link");
         return;
     }
-    char err[256];
+    char err[256] = "";
+    spotify_track *tracks = new (std::nothrow) spotify_track[120];
+    int count = tracks && spotify_signed_in() ? spotify_tracks_in(uri.c_str(), tracks, 120, err, sizeof err) : 0;
+    if (count > 0) {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            uri_ = uri;
+            if (!hint.empty()) name_ = hint;
+            error_.clear();
+            paused_ = false;
+            title_.clear();
+            artist_.clear();
+            cover_.clear();
+            save_locked();
+        }
+        radio_station_name("Spotify");
+        engine_play(tracks, count, 0);
+        set_state(L("Finding the song on YouTube"));
+        LOG("play %s: %d tracks decoded on the console", uri.c_str(), count);
+        delete[] tracks;
+        return;
+    }
+    delete[] tracks;
+    if (spotify_signed_in()) {
+        /* With an account the console does the decoding; a fetch failure is the real error, not a
+           missing Spotify Connect device. */
+        std::lock_guard<std::mutex> lock(mutex_);
+        error_ = err[0] ? err : L("Spotify did not return the songs of that playlist.");
+        LOG("play %s: cannot fetch tracks (%s)", uri.c_str(), err);
+        return;
+    }
     if (spotify_play(uri.c_str(), err, sizeof err) != 0) {
         std::lock_guard<std::mutex> lock(mutex_);
         error_ = err;
@@ -173,7 +245,7 @@ static void play_uri(const std::string &uri, const std::string &hint) {
         paused_ = false;
         save_locked();
     }
-    radio_station_name(name_.empty() ? "Spotify" : name_.c_str());
+    radio_station_name("Spotify");
     paused_ = false;
     set_state(L("Playing"));
     LOG("play %s", uri.c_str());
@@ -184,18 +256,29 @@ static void play_uri(const std::string &uri, const std::string &hint) {
 static std::string status() {
     ingest_stats cast = ingest_status();
     spotify_status sp = spotify_state();
+    engine_snapshot en = engine_status();
     std::lock_guard<std::mutex> lock(mutex_);
-    std::string s = "{\"pid\":" + std::to_string(getpid()) + ",\"state\":" + quote(state_) + ",\"title\":" + quote(title_) +
-                    ",\"artist\":" + quote(artist_) + ",\"cover\":" + quote(cover_) + ",\"error\":" + quote(error_) +
+    std::string title = en.active && en.title[0] ? en.title : title_;
+    std::string artist = en.active && en.artist[0] ? en.artist : artist_;
+    std::string cover = en.active && en.cover[0] ? en.cover : cover_;
+    std::string s = "{\"pid\":" + std::to_string(getpid()) + ",\"state\":" + quote(state_) + ",\"title\":" + quote(title) +
+                    ",\"artist\":" + quote(artist) + ",\"cover\":" + quote(cover) + ",\"error\":" + quote(error_) +
                     ",\"uri\":" + quote(uri_) + ",\"name\":" + quote(name_) + ",\"volume\":" + std::to_string(volume_) +
-                    ",\"lang\":\"en\",\"paused\":" + (paused_ ? "true" : "false") +
+                    ",\"stream\":" + (stream_ ? "true" : "false") + ",\"lang\":\"en\",\"paused\":" + (paused_ ? "true" : "false") +
                     ",\"account\":{\"configured\":" + (sp.configured ? "true" : "false") + ",\"signed_in\":" +
                     (sp.signed_in ? "true" : "false") + ",\"premium\":" + (sp.premium ? "true" : "false") + ",\"user\":" +
                     quote(sp.user) + ",\"product\":" + quote(sp.product) + ",\"state\":" + quote(sp.state) + ",\"error\":" +
                     quote(sp.error) + "},\"casting\":{\"listening\":" + (cast.listening ? "true" : "false") +
                     ",\"connected\":" + (cast.connected ? "true" : "false") + ",\"peer\":" + quote(cast.peer) +
                     ",\"rate\":" + std::to_string(cast.rate) + ",\"frames\":" + std::to_string(cast.frames) +
-                    ",\"dropped\":" + std::to_string(cast.dropped) + ",\"last_ms\":" + std::to_string(cast.last_rx_ms) +
+                    ",\"dropped\":" + std::to_string(cast.dropped) + ",\"peak\":" + std::to_string(cast.peak) + ",\"last_ms\":" + std::to_string(cast.last_rx_ms) +
+                    "},\"engine\":{\"active\":" + (engine_status().active ? "true" : "false") +
+                    ",\"paused\":" + (engine_status().paused ? "true" : "false") +
+                    ",\"index\":" + std::to_string(engine_status().index) +
+                    ",\"total\":" + std::to_string(engine_status().total) +
+                    ",\"state\":" + quote(engine_status().state) +
+                    ",\"position\":" + std::to_string(engine_status().pos_ms) +
+                    ",\"length\":" + std::to_string(engine_status().len_ms) +
                     "},\"device\":" + quote(spotify_device_id()) + ",\"game\":" + [] { char d[512]; radio_game_diag(d, sizeof d); return std::string(d); }() + "}";
     return s;
 }
@@ -340,8 +423,9 @@ static void handle(int fd) {
             char err[256] = "";
             int n = spotify_playlists(lists, SP_MAX_PLAYLISTS, err, sizeof err);
             std::string j = "{\"error\":" + quote(err) + ",\"playlists\":[";
+            j += "{\"id\":\"liked\",\"title\":\"Liked Songs\",\"subtitle\":\"Spotify\",\"tracks\":0,\"image\":\"\"}";
             for (int i = 0; i < n; i++) {
-                if (i) j += ',';
+                if (i || n > 0) j += ',';
                 j += "{\"id\":" + quote(lists[i].id) + ",\"title\":" + quote(lists[i].name) + ",\"subtitle\":" +
                      quote(lists[i].owner) + ",\"tracks\":" + std::to_string(lists[i].tracks) + ",\"image\":" +
                      quote(lists[i].image) + "}";
@@ -420,6 +504,16 @@ static void handle(int fd) {
     } else if (path == "/api/playnow") {
         play_uri(js(r, "uri"), "");
         valid = true;
+    } else if (path == "/api/engine") {
+        auto *st = yyjson_obj_get(r, "stream");
+        if (yyjson_is_bool(st)) stream_ = yyjson_get_bool(st) ? 1 : 0;
+        else if (yyjson_is_int(st)) stream_ = yyjson_get_int(st) != 0;
+        engine_stream(stream_);
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            save_locked();
+        }
+        valid = true;
     } else if (path == "/api/action") {
         std::string a = js(r, "action");
         int v = (int)yyjson_get_int(yyjson_obj_get(r, "value"));
@@ -440,7 +534,7 @@ static void handle(int fd) {
 /* The station label follows whatever Spotify is playing, so the wheel is right without the station-hop hack. */
 static void player() {
     for (;;) {
-        if (spotify_signed_in()) {
+        if (spotify_signed_in() && !engine_status().active) {
             spotify_now n;
             int r = spotify_now_refresh(&n);
             if (r >= 0) {
@@ -473,8 +567,11 @@ static void cast_watch() {
         ingest_stats s = ingest_status();
         bool signed_in = spotify_signed_in();  /* takes the spotify lock: do it before mutex_ */
         {
+            engine_snapshot en = engine_status();
             std::lock_guard<std::mutex> lock(mutex_);
-            if (s.connected && s.last_rx_ms >= 0 && s.last_rx_ms < 1500) {
+            if (en.active) {
+                state_ = en.state;
+            } else if (s.connected && s.last_rx_ms >= 0 && s.last_rx_ms < 1500) {
                 if (!paused_) state_ = L("Playing");
             } else if (s.connected && s.last_rx_ms > 4000) {
                 state_ = L("Waiting for the phone");
@@ -559,6 +656,8 @@ int main() {
     pthread_t game;
     pthread_create(&game, nullptr, radio_game_run, nullptr);
     ingest_start(CAST_PORT);
+    engine_stream(stream_);
+    engine_start();
     std::thread(player).detach();
     std::thread(cast_watch).detach();
     std::thread(announce).detach();
@@ -578,8 +677,12 @@ int main() {
             std::string c = b;
             auto e = c.find_first_of("\r\n");
             if (e != std::string::npos) c.resize(e);
-            if (c == "next" || c == "prev" || c == "pause" || c == "resume")
+            if (c == "next" || c == "prev" || c == "pause" || c == "resume") {
+                char from[32];
+                inet_ntop(AF_INET, &peer.sin_addr, from, sizeof from);
+                LOG("udp %s:%u: %s", from, ntohs(peer.sin_port), c.c_str());
                 action(c, 0);
+            }
             else if (c == "quit") {
                 LOG("quit requested by a newer instance");
                 _exit(0);

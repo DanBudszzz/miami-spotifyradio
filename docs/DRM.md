@@ -37,18 +37,25 @@ this fork does not repeat it.
 
 ## The decision
 
-**The phone decodes, the console plays.** Spotify's own app on the phone already has the keys it is entitled
-to; it streams the decoded audio nowhere, so the sender captures the system mix (Android `REMOTE_SUBMIX` /
-MediaProjection) and sends 48 kHz S16 PCM to the payload. The game's radio receives PCM and cannot tell the
-difference. Nothing is decrypted, extracted or redistributed by this project.
+**The console plays a matched recording, not Spotify's file.** The fork keeps Spotify as the source of truth for
+*what* to play — the account, playlists, liked songs, search, cover art, titles, durations — and the Web API is
+used exactly as documented. For the *bytes*, the engine searches YouTube for the same artist and title, picks the
+best-scoring result, downloads the audio stream and decodes it with FFmpeg into the game's radio ring. No Spotify
+content is decrypted, extracted or redistributed, and no Spotify key is requested or emulated.
 
-Two independent halves keep the door open:
+This was chosen over the phone-cast design that preceded it because the phone was doing the playing: the console
+now owns the queue, starts the next song before the current one ends, and keeps the station fed with silence
+between tracks. The phone is only used once, to approve the OAuth login. It is a match, not a remaster: a live
+take, a cover or a region-blocked upload can differ, and the page says so when the match is poor.
 
-- `src/ingest.c` only knows "PCM in, game ring buffer out".
-- `src/spotify.c` only knows the Web API (account, playlists, search, player control, now-playing).
+The two halves stay separate, so the source can be replaced without touching anything else:
 
-If a console-side source becomes possible, it slots in as a third module that produces PCM; the station,
-label, controls, web page and account code do not change.
+- `src/engine.cpp` only knows "queue of Spotify tracks in, PCM out".
+- `src/spotify.c` only knows the Web API.
+- `src/ytdl.cpp` and `src/decode.cpp` produce the PCM; `src/ingest.c` remains the alternative phone-cast source.
+
+If Spotify ever lets this account (or any third-party client) fetch keys, the honest fix is to add a Spotify
+source that produces PCM and leave the station, label, controls, page and account code as they are.
 
 ## What would change our mind
 
@@ -68,9 +75,8 @@ label, controls, web page and account code do not change.
 - Patch a real Spotify binary, or ship one.
 - Pretend that a build "works" when the key master refuses it. `spotify.c` reports refusals verbatim.
 
-## A note on the alternative that does exist
+## A note on the phone-cast path that remains
 
-The phone-cast design also covers anything else the phone can play, but this fork deliberately stays
-Spotify-shaped: the account, the playlists, the search, the now-playing label and the skip commands all come
-from Spotify's Web API, so the station behaves like a Spotify station even though the bytes arrive from the
-phone.
+The phone-cast design still exists as a second source (`TCP 9100`): it covers anything else the phone can play
+and it is useful when a track cannot be matched. It is no longer the main path, and it is not needed to use the
+station.
