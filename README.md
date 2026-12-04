@@ -179,7 +179,7 @@ How it works inside is described, in Spanish, in [docs/TECHNICAL.md](docs/TECHNI
 ## About this project
 
 > [!IMPORTANT]
-> **This is a personal hobby project.** I made it for fun, with the help of AI, building on the
+> **This is a personal hobby project.** I made it for fun, entirely with Claude (AI), building on the
 > *Custom radio* work of the VI-Patch project. It is shared **as is, with no warranty**, and **I can't promise to keep
 > updating it**. A game, firmware or YouTube update may break it at any time. Use it at your own risk, and save your
 > game before trying it.

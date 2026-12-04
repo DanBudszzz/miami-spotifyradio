@@ -183,7 +183,7 @@ El funcionamiento interno está descrito en [docs/TECHNICAL.md](docs/TECHNICAL.m
 ## Sobre este proyecto
 
 > [!IMPORTANT]
-> **Es un proyecto personal, hecho como hobby.** Lo hice por diversión, con ayuda de inteligencia artificial, a partir
+> **Es un proyecto personal, hecho como hobby.** Lo hice por diversión, completamente con Claude (IA), a partir
 > del trabajo de *Custom radio* del proyecto VI-Patch. Lo comparto **tal cual, sin garantías**,
 > y **no puedo asegurar que lo vaya a seguir actualizando**. Una actualización del juego, del firmware o de YouTube
 > puede romperlo en cualquier momento. Úsalo bajo tu responsabilidad y guarda la partida antes de probarlo.
