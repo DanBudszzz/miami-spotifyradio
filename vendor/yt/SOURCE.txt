@@ -1,0 +1,5 @@
+youtube-tv InnerTube client, Copyright (C) 2026 BlackBearReloaded, GPL-3.0-or-later.
+Taken from ytps5: https://github.com/haasele/ytps5 (commit 9d507d8, 2026-10-12), src/yt and third_party/yyjson.
+
+Used here for: InnerTube browse/search/playlist/player requests, URL deciphering and TV-code sign-in (yt/auth.cpp).
+yyjson (MIT, third_party/yyjson/LICENSE) parses the responses.
