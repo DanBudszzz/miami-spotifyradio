@@ -13,6 +13,8 @@ void radio_station_name(const char *name);
 int radio_game_status(uint32_t values[8]);
 void radio_volume(int volume);
 int radio_game_diag(char *out,size_t cap);
+/* a PS5 system notification with this text as it is (no prefix) */
+void radio_notify(const char *text);
 #ifdef __cplusplus
 }
 #endif

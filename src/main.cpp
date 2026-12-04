@@ -20,6 +20,7 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <netinet/in.h>
+#include <arpa/inet.h>
 #include <strings.h>
 static const char *ROOT="/data/vi-ytm";
 static std::mutex mutex_;
@@ -108,6 +109,14 @@ static void request(int fd){
  yyjson_doc_free(d);if(valid){if(path=="/api/load")radio_pcm_flush();reply(fd,200,"application/json","{\"ok\":true}");}else reply(fd,400,"text/plain","Solicitud no valida");
 }
 static void controls(int fd){for(;;){char b[128];sockaddr_in peer{};socklen_t len=sizeof peer;ssize_t n=recvfrom(fd,b,sizeof b-1,0,(sockaddr*)&peer,&len);if(n<=0)continue;b[n]=0;std::string c=b;auto e=c.find_first_of("\r\n");if(e!=std::string::npos)c.resize(e);if(c=="next"||c=="prev"||c=="pause"||c=="resume"||c=="stop")action(c,0);else if(c.rfind("vol ",0)==0)action("volume",atoi(c.c_str()+4));else if(c=="quit"){yt::log::line("quit requested by a newer instance");_exit(0);}else if(c=="status"){std::string s=status();sendto(fd,s.data(),s.size(),0,(sockaddr*)&peer,len);}}}
+/* the console's LAN address: a UDP socket "connected" to an outside address (nothing is sent) gets the address of the
+   interface that would be used; 0.0.0.0 / failure = no network yet */
+static std::string lan_ip(){int s=socket(AF_INET,SOCK_DGRAM,0);if(s<0)return "";sockaddr_in a{};a.sin_family=AF_INET;a.sin_port=htons(53);a.sin_addr.s_addr=htonl(0x08080808);std::string ip;
+ if(!connect(s,(sockaddr*)&a,sizeof a)){sockaddr_in me{};socklen_t l=sizeof me;if(!getsockname(s,(sockaddr*)&me,&l)&&me.sin_addr.s_addr){char b[INET_ADDRSTRLEN];if(inet_ntop(AF_INET,&me.sin_addr,b,sizeof b))ip=b;}}close(s);return ip;}
+/* at launch: a notification with the address of the web page (waits up to a minute for the network when autoloaded early) */
+static void announce(){std::string ip;for(int i=0;i<60&&ip.empty();i++){ip=lan_ip();if(ip.empty())wait_ms(1000);}
+ std::string msg=ip.empty()?"YT Music radio: configura la radio en el puerto 9201 (http://IP-de-la-PS5:9201)":"YT Music radio: configura la radio en http://"+ip+":9201";
+ radio_notify(msg.c_str());yt::log::line("%s",msg.c_str());}
 int main(){
  int lock=bind_socket(SOCK_DGRAM,9118,true);
  if(lock<0){ /* an older instance runs: ask it to quit (UDP 9112) and take over, so sending the payload again updates it */
@@ -117,6 +126,6 @@ int main(){
  }int udp=-1,server=-1;for(int i=0;i<50&&(udp<0||server<0);i++){if(udp<0)udp=bind_socket(SOCK_DGRAM,9112,true);if(server<0)server=bind_socket(SOCK_STREAM,9201,false);if(udp<0||server<0)wait_ms(100);}if(udp<0||server<0)return 2;if(listen(server,8))return 3;
  mkdir(ROOT,0777);mkdir("/data/vi-ytm/radio",0777);yt::log::open("/data/vi-ytm/radio.log");curl_global_init(CURL_GLOBAL_DEFAULT);load_settings();account_init("/data/vi-ytm/auth.json");
  yt::log::line("VI-YTM standalone: HTTP 9201, radio-only, native HTTPS and audio");
- pthread_t game;pthread_create(&game,nullptr,radio_game_run,nullptr);std::thread(player).detach();std::thread(controls,udp).detach();
+ pthread_t game;pthread_create(&game,nullptr,radio_game_run,nullptr);std::thread(player).detach();std::thread(controls,udp).detach();std::thread(announce).detach();
  for(;;){int client=accept(server,nullptr,nullptr);if(client>=0){request(client);close(client);}else wait_ms(50);}
 }
