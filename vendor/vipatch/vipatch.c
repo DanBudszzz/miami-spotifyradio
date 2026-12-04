@@ -341,6 +341,14 @@ static int own_load(uint64_t base, uint64_t mm, uint32_t prot, uint64_t *res) {
     lg("Own block: pad thread called %llx (prot %u) -> %llx (%lld ms)", (unsigned long long)mm, prot, (unsigned long long)*res, (long long)(now_ms() - t0));
     return 0;
 }
+/* kernel_mprotect finds the map entry by walking the process's vm_map splay tree without its lock; the game's own
+   mmap/munmap calls re-splay it all the time, so a walk can miss the entry and fail (console, 2026-12-03: mprotect -1
+   once after a reboot, every earlier launch 0). Tried again a few times before the block is given up. */
+static int own_mprotect(pid_t pid, uint64_t blk) {
+    int mp = -1;
+    for (int i = 0; i < 40 && mp; i++) { mp = kernel_mprotect(pid, (intptr_t)blk, OWN_SZ, PROT_READ | PROT_WRITE | PROT_EXEC); if (mp) usleep(25000); }
+    return mp;
+}
 /* 1 = block ready, 0 = not (mods in it are skipped), -1 = libkernel not loaded yet (try again) */
 static int own_ensure(pid_t pid, uint64_t base) {
     static uint8_t page[0x4000];
@@ -351,9 +359,10 @@ static int own_ensure(pid_t pid, uint64_t base) {
     int present = 1; uint8_t b;
     for (uint64_t o = 0; o < OWN_SZ && present; o += sizeof page) present = !phys_rw(blk + o, &b, 1, 0);
     if (present) {
-        int mp = kernel_mprotect(pid, (intptr_t)blk, OWN_SZ, PROT_READ | PROT_WRITE | PROT_EXEC);
+        int mp = own_mprotect(pid, blk);
         lg("Own block: already in the game at %llx (mprotect %d)", (unsigned long long)blk, mp);
-        return g_own = 1;                         /* made RWX by the game's mmap: mprotect is only a second hand */
+        if (mp) { lg("Own block: not made executable: mods in the block are off"); return 0; }
+        return g_own = 1;
     }
     static const char *const kl[] = { "libkernel.sprx", "libkernel_web.sprx", "libkernel_sys.sprx" };
     uint32_t h;
@@ -365,7 +374,7 @@ static int own_ensure(pid_t pid, uint64_t base) {
         if (own_load(base, mm, PROT_READ | PROT_WRITE, &r)) return 0;
     }
     if (r != blk) { lg("Own block: mmap at %llx gave %llx: mods in the block are off", (unsigned long long)blk, (unsigned long long)r); return 0; }
-    int mp = kernel_mprotect(pid, (intptr_t)blk, OWN_SZ, PROT_READ | PROT_WRITE | PROT_EXEC);   /* always: RWX from mmap may not be executable */
+    int mp = own_mprotect(pid, blk);   /* always: RWX from mmap may not be executable */
     int wr = 0;
     memset(page, 0, sizeof page);
     for (uint64_t o = 0; o < OWN_SZ; o += sizeof page) wr |= kernel_proc_copyin(pid, page, (intptr_t)(blk + o), sizeof page);

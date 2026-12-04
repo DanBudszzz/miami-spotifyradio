@@ -88,14 +88,18 @@ void *radio_game_run(void *unused){
   int supported=g_base==0x400000&&g_cr3;int ready=0;
   if(!supported)lg("radio-only attach pid %d base %llx: not the supported game build, radio off",pid,(unsigned long long)g_base);
   pthread_mutex_unlock(&radio_mutex);
-  /* The own block is made through the game's pad thread: only once the game has finished starting (radio object with
-     its full station list), retried every 3 s; a payload started before the game no longer gives up on this launch. */
-  int64_t next_try=0;int tries=0;
+  /* The own block is made through the game's pad thread: only once the game has finished starting, retried every 3 s; a
+     payload started before the game no longer gives up on this launch. "Finished starting" as VI-Patch's own_tick has it:
+     timecycle modifier table filled and the same count on two reads running, plus the radio object with its full station
+     list. Made earlier (station list only), while the game still maps memory as it loads, kernel_mprotect could miss the
+     block (console, 2026-12-03: mprotect -1, radio off that launch). */
+  int64_t next_try=0;int tries=0,last_mods=-1;
   while(supported&&!ready&&find_game()==pid){
    if(now_ms()<next_try){usleep(200000);continue;}next_try=now_ms()+3000;
    uint64_t obj=0;uint32_t count=0;
    pthread_mutex_lock(&radio_mutex);
-   if(!phys_rw(g_base+0xDCEC6C0u,&obj,8,0)&&obj&&!phys_rw(obj+0x840,&count,4,0)&&count>=100&&count<=255){
+   struct cf_mem cm={cf_prd,cf_pwr,NULL,g_base};int mods=cf_mods_count(&cm),stable=mods>0&&mods==last_mods;last_mods=mods;
+   if(stable&&!phys_rw(g_base+0xDCEC6C0u,&obj,8,0)&&obj&&!phys_rw(obj+0x840,&count,4,0)&&count>=100&&count<=255){
     int own=own_ensure(pid,g_base);
     if(own>0){struct pgroup g={"Custom radio",0,sizeof gCRG/sizeof gCRG[0],gCRG};int st=group_state(g_base,&g);
      ready=st==S_DONE||radio_patches_active()||(st==S_ORIG&&!apply_group(g_base,&g));
