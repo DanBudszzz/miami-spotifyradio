@@ -6,7 +6,7 @@
       "name": "Miami SpotifyRadio",
       "filename": "miami-spotifyradio.elf",
       "url": "https://github.com/DanBudszzz/miami-spotifyradio/releases/latest/download/miami-spotifyradio.elf",
-      "version": "v0.1.0",
+      "version": "v0.1.1",
       "last_update": "2026-12-04",
       "description": "Miami Simulator PPSA38500 01.002.001: Spotify as a new station on the radio wheel. Your phone plays, the console mixes the PCM into the game; playlists, search and live title from the Spotify Web API. Set it up at http://<PS5-IP>:9201.",
       "category": "Music",
