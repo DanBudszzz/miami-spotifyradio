@@ -85,6 +85,13 @@ control it from a web page the PS5 serves, on your phone, your computer or the c
 4. *(Optional)* **Autoload.** To have it start by itself after each jailbreak, add it to your payload manager's
    autoload list.
 
+**Payload Manager repository:** you can also add this project as a repository in Payload Manager, so it shows up
+there with its updates. Add a new source with this address:
+
+```
+https://raw.githubusercontent.com/tepaseointenso/miami-ytradio/main/payloads.json
+```
+
 **Updating:** send the new version the same way. It replaces the running copy by itself: you don't need to restart
 the game, and the station is never duplicated. Saving your game first is still a good idea.
 

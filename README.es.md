@@ -86,6 +86,13 @@ navegador de la consola.
 4. *(Opcional)* **Carga automática.** Para que arranque solo tras cada jailbreak, añádelo a la lista de carga
    automática de tu gestor de payloads.
 
+**Repositorio para Payload Manager:** también puedes añadir este proyecto como repositorio en Payload Manager, para
+que aparezca ahí con sus actualizaciones. Añade una fuente nueva con esta dirección:
+
+```
+https://raw.githubusercontent.com/tepaseointenso/miami-ytradio/main/payloads.json
+```
+
 **Para actualizar**, envía la versión nueva de la misma forma. Sustituye sola a la que está funcionando: no hace
 falta reiniciar el juego y la emisora nunca se duplica. Aun así, conviene guardar la partida antes.
 
